@@ -1,7 +1,7 @@
-import { SignUp } from '@clerk/nextjs'
+import { SignIn } from '@clerk/nextjs'
 import { BrandMark } from '@/components/shared/brand'
 
-export default function SignUpPage() {
+export default function SignInPage() {
   return (
     <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 py-12">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
@@ -23,9 +23,9 @@ export default function SignUpPage() {
         </span>
       </div>
 
-      <SignUp
+      <SignIn
         fallbackRedirectUrl="/"
-        signInUrl="/sign-in"
+        signUpUrl="/sign-up"
       />
     </main>
   )
