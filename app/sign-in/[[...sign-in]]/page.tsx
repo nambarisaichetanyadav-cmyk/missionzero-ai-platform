@@ -1,4 +1,3 @@
-
 import { SignIn } from '@clerk/nextjs'
 import { BrandMark } from '@/components/shared/brand'
 
@@ -24,8 +23,10 @@ export default function SignInPage() {
         </span>
       </div>
 
-      <SignIn fallbackRedirectUrl="/" signUpUrl="/sign-up" />
+      <SignIn
+        fallbackRedirectUrl="/"
+        signUpUrl="/sign-up"
+      />
     </main>
   )
 }
-

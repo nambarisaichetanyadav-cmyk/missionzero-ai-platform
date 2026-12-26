@@ -1,0 +1,114 @@
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import type {
+  CreationResult,
+  DeliverableKind,
+  FileInspection,
+  MissionRunRecord,
+  ResearchResult,
+  RevisionRound,
+  RunEvent,
+  RunPlan,
+  VerificationResult,
+} from '@/lib/agents/types'
+import type { Subtask, Task } from '@/lib/types'
+
+const createdAtColumn = () =>
+  timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow()
+
+export const users = pgTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email'),
+  name: text('name'),
+  imageUrl: text('image_url'),
+  createdAt: createdAtColumn(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+})
+
+export const missionRuns = pgTable(
+  'mission_runs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    language: text('language').notNull().default('auto'),
+    status: text('status').$type<MissionRunRecord['status']>().notNull().default('received'),
+    progress: integer('progress').notNull().default(0),
+    title: text('title').notNull().default(''),
+    summary: text('summary').notNull().default(''),
+    model: text('model').notNull().default(''),
+    plan: jsonb('plan').$type<RunPlan | null>(),
+    research: jsonb('research').$type<ResearchResult | null>(),
+    creation: jsonb('creation').$type<CreationResult | null>(),
+    verification: jsonb('verification').$type<VerificationResult | null>(),
+    verificationHistory: jsonb('verification_history')
+      .$type<VerificationResult[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    revisions: jsonb('revisions').$type<RevisionRound[]>().notNull().default(sql`'[]'::jsonb`),
+    events: jsonb('events').$type<RunEvent[]>().notNull().default(sql`'[]'::jsonb`),
+    attempts: integer('attempts').notNull().default(0),
+    errorCode: text('error_code'),
+    errorMessage: text('error_message'),
+    createdAt: createdAtColumn(),
+    startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }),
+    finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'string' }),
+    durationMs: integer('duration_ms'),
+  },
+  (table) => [index('mission_runs_user_id_idx').on(table.userId)],
+)
+
+export const missionFiles = pgTable(
+  'mission_files',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    position: integer('position').notNull().default(0),
+    name: text('name').notNull(),
+    kind: text('kind').$type<DeliverableKind>().notNull(),
+    format: text('format').$type<MissionRunRecord['files'][number]['format']>().notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    contentBase64: text('content_base64').notNull(),
+    previewText: text('preview_text').notNull().default(''),
+    summary: text('summary').notNull().default(''),
+    tags: jsonb('tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    missionTitle: text('mission_title').notNull().default(''),
+    agentId: text('agent_id').notNull().default('document'),
+    revision: integer('revision').notNull().default(1),
+    verified: boolean('verified').notNull().default(false),
+    inspection: jsonb('inspection').$type<FileInspection | null>(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [index('mission_files_run_id_idx').on(table.runId), index('mission_files_user_id_idx').on(table.userId)],
+)
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    status: text('status').$type<Task['status']>().notNull().default('pending'),
+    priority: text('priority').$type<Task['priority']>().notNull().default('medium'),
+    agentId: text('agent_id').$type<Task['agentId']>().notNull(),
+    due: text('due_at').notNull(),
+    progress: integer('progress').notNull().default(0),
+    subtasks: jsonb('subtasks').$type<Subtask[]>().notNull().default(sql`'[]'::jsonb`),
+    tags: jsonb('tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    source: text('source').$type<Task['source']>().notNull().default('user'),
+    outcome: text('outcome'),
+    approvalId: text('approval_id'),
+    missionId: text('mission_id'),
+    createdAt: createdAtColumn(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+  },
+  (table) => [index('tasks_user_id_idx').on(table.userId)],
+)
+
+export type UserRow = typeof users.$inferSelect
+export type MissionRunRow = typeof missionRuns.$inferSelect
+export type MissionFileRow = typeof missionFiles.$inferSelect
+export type TaskRow = typeof tasks.$inferSelect
