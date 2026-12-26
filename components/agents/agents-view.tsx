@@ -36,7 +36,7 @@ export function AgentsView() {
         eyebrow="Agent Centre"
         title="Four specialists. One shared queue."
         description="Each agent owns a narrow kind of work. MissionZero routes every step to the best match, shows what each one is doing now, and keeps you in control of anything that leaves your workspace."
-        actions={<Badge tone="neutral">{agents.length} agents · demo profiles</Badge>}
+        actions={<Badge tone="neutral">{agents.length} specialists ready</Badge>}
       />
 
       <Panel className="relative overflow-hidden p-5 sm:p-6 animate-rise">
@@ -141,7 +141,7 @@ export function AgentsView() {
                   <div>
                     <dt className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground uppercase">Completed</dt>
                     <dd className="nums mt-1 flex items-baseline gap-1 text-lg font-medium">
-                      {agent.tasksCompleted}
+                      {execution.assigned.filter((task) => task.status === 'completed').length}
                       <span className="text-[10px] font-normal text-muted-foreground">tasks</span>
                     </dd>
                   </div>
@@ -231,8 +231,7 @@ export function AgentsView() {
       )}
 
       <p className={cn('pt-5 text-xs text-muted-foreground')}>
-        Agent profiles, statistics and availability are sample data. Execution shown on this page comes from the labelled
-        demo run in your AI Workspace.
+        Specialist stats reflect tasks assigned in your private MissionZero workspace.
       </p>
     </>
   )

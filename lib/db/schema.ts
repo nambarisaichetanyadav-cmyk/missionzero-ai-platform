@@ -108,7 +108,44 @@ export const tasks = pgTable(
   (table) => [index('tasks_user_id_idx').on(table.userId)],
 )
 
+export const chatThreads = pgTable(
+  'chat_threads',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default('New chat'),
+    createdAt: createdAtColumn(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+  },
+  (table) => [index('chat_threads_user_updated_idx').on(table.userId, table.updatedAt)],
+)
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: text('id').primaryKey(),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => chatThreads.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'user' | 'assistant'>().notNull(),
+    content: text('content').notNull(),
+    model: text('model'),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    index('chat_messages_thread_created_idx').on(table.threadId, table.createdAt),
+    index('chat_messages_user_id_idx').on(table.userId),
+  ],
+)
+
 export type UserRow = typeof users.$inferSelect
 export type MissionRunRow = typeof missionRuns.$inferSelect
 export type MissionFileRow = typeof missionFiles.$inferSelect
 export type TaskRow = typeof tasks.$inferSelect
+export type ChatThreadRow = typeof chatThreads.$inferSelect
+export type ChatMessageRow = typeof chatMessages.$inferSelect

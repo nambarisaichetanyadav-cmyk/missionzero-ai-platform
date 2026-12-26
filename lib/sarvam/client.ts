@@ -327,3 +327,48 @@ export async function createTextCompletion(
     requestId: typeof payload.id === 'string' ? payload.id : null,
   }
 }
+
+export interface ChatTurn {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface ChatCompletionRequest {
+  messages: ChatTurn[]
+  maxTokens?: number
+  timeoutMs?: number
+  temperature?: number
+}
+
+/**
+ * Multi-turn conversational completion for MissionZero Chat powered by Sarvam AI.
+ * Keeps the server API key strictly on the server and returns the assistant reply.
+ */
+export async function createChatCompletion(
+  request: ChatCompletionRequest,
+): Promise<{ text: string; model: string; requestId: string | null }> {
+  const apiKey = requireSarvamApiKey()
+
+  const payload = await postCompletion(
+    apiKey,
+    {
+      model: SARVAM_MODEL,
+      messages: request.messages,
+      temperature: request.temperature ?? TEMPERATURE,
+      max_tokens: request.maxTokens ?? 2048,
+      reasoning_effort: 'none',
+    },
+    request.timeoutMs ?? 45_000,
+  )
+
+  const output = readAssistantOutput(payload)
+  const text = output.content.trim()
+  if (!text) {
+    throw new SarvamError('invalid_response', 'Sarvam AI returned an empty response.', 502)
+  }
+  return {
+    text,
+    model: SARVAM_MODEL,
+    requestId: typeof payload.id === 'string' ? payload.id : null,
+  }
+}

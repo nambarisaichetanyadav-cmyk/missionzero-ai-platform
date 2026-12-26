@@ -1,0 +1,185 @@
+import { randomUUID } from 'node:crypto'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { db } from '@/lib/db'
+import { chatMessages, chatThreads, type ChatMessageRow, type ChatThreadRow } from '@/lib/db/schema'
+
+export const CHAT_ID_PATTERN = /^chat_[a-z0-9]{6,32}$/
+
+let chatSchemaReady: Promise<void> | null = null
+
+/**
+ * Ensures the `chat_threads` and `chat_messages` tables exist (idempotent).
+ * Keeps MissionZero Chat working immediately after deploy while matching
+ * `lib/db/migrations/0003_missionzero_chat.sql`.
+ */
+export async function ensureChatSchema(): Promise<void> {
+  if (!chatSchemaReady) {
+    chatSchemaReady = (async () => {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS "chat_threads" (
+          "id" text PRIMARY KEY NOT NULL,
+          "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+          "title" text DEFAULT 'New chat' NOT NULL,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+          "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+        )
+      `)
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS "chat_messages" (
+          "id" text PRIMARY KEY NOT NULL,
+          "thread_id" text NOT NULL REFERENCES "chat_threads"("id") ON DELETE CASCADE,
+          "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+          "role" text NOT NULL,
+          "content" text NOT NULL,
+          "model" text,
+          "created_at" timestamp with time zone DEFAULT now() NOT NULL
+        )
+      `)
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_threads_user_updated_idx" ON "chat_threads" ("user_id", "updated_at" DESC)`)
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_messages_thread_created_idx" ON "chat_messages" ("thread_id", "created_at" ASC)`)
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_messages_user_id_idx" ON "chat_messages" ("user_id")`)
+    })().catch((err) => {
+      chatSchemaReady = null
+      throw err
+    })
+  }
+  await chatSchemaReady
+}
+
+export interface ChatThreadSummary {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ChatMessageDTO {
+  id: string
+  threadId: string
+  role: 'user' | 'assistant'
+  content: string
+  model: string | null
+  createdAt: string
+}
+
+export interface ChatThreadDetail extends ChatThreadSummary {
+  messages: ChatMessageDTO[]
+}
+
+function toIso(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString()
+}
+
+function rowToThread(row: ChatThreadRow): ChatThreadSummary {
+  return {
+    id: row.id,
+    title: row.title || 'New chat',
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
+  }
+}
+
+function rowToMessage(row: ChatMessageRow): ChatMessageDTO {
+  return {
+    id: row.id,
+    threadId: row.threadId,
+    role: row.role,
+    content: row.content,
+    model: row.model ?? null,
+    createdAt: toIso(row.createdAt),
+  }
+}
+
+export function deriveThreadTitle(firstPrompt: string): string {
+  const cleaned = firstPrompt.replace(/\s+/g, ' ').trim()
+  if (!cleaned) return 'New chat'
+  return cleaned.length > 60 ? `${cleaned.slice(0, 57).trimEnd()}…` : cleaned
+}
+
+export async function listChatThreads(userId: string, limit = 60): Promise<ChatThreadSummary[]> {
+  await ensureChatSchema()
+  const rows = await db
+    .select()
+    .from(chatThreads)
+    .where(eq(chatThreads.userId, userId))
+    .orderBy(desc(chatThreads.updatedAt))
+    .limit(limit)
+  return rows.map(rowToThread)
+}
+
+export async function createChatThread(userId: string, title = 'New chat'): Promise<ChatThreadSummary> {
+  await ensureChatSchema()
+  const id = `chat_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+  const now = new Date().toISOString()
+  const [row] = await db
+    .insert(chatThreads)
+    .values({ id, userId, title: title.slice(0, 80) || 'New chat', createdAt: now, updatedAt: now })
+    .returning()
+  return rowToThread(row)
+}
+
+export async function loadChatThread(threadId: string, userId: string): Promise<ChatThreadDetail | null> {
+  await ensureChatSchema()
+  const [thread] = await db
+    .select()
+    .from(chatThreads)
+    .where(and(eq(chatThreads.id, threadId), eq(chatThreads.userId, userId)))
+    .limit(1)
+  if (!thread) return null
+
+  const messages = await db
+    .select()
+    .from(chatMessages)
+    .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.userId, userId)))
+    .orderBy(asc(chatMessages.createdAt))
+
+  return {
+    ...rowToThread(thread),
+    messages: messages.map(rowToMessage),
+  }
+}
+
+export async function appendChatMessage(input: {
+  threadId: string
+  userId: string
+  role: 'user' | 'assistant'
+  content: string
+  model?: string | null
+  updateTitle?: string
+}): Promise<ChatMessageDTO> {
+  const id = `msg_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+  const now = new Date().toISOString()
+
+  const [msg] = await db
+    .insert(chatMessages)
+    .values({
+      id,
+      threadId: input.threadId,
+      userId: input.userId,
+      role: input.role,
+      content: input.content,
+      model: input.model ?? null,
+      createdAt: now,
+    })
+    .returning()
+
+  await db
+    .update(chatThreads)
+    .set({
+      updatedAt: now,
+      ...(input.updateTitle ? { title: input.updateTitle.slice(0, 80) } : {}),
+    })
+    .where(and(eq(chatThreads.id, input.threadId), eq(chatThreads.userId, input.userId)))
+
+  return rowToMessage(msg)
+}
+
+export async function deleteChatThread(threadId: string, userId: string): Promise<boolean> {
+  await ensureChatSchema()
+  const deleted = await db
+    .delete(chatThreads)
+    .where(and(eq(chatThreads.id, threadId), eq(chatThreads.userId, userId)))
+    .returning({ id: chatThreads.id })
+  return deleted.length > 0
+}

@@ -73,9 +73,6 @@ export function Topbar({
             </span>
             <span>{statusLabel}</span>
           </Link>
-          <span className="hidden h-8 items-center gap-1.5 rounded-full border border-warning/25 bg-warning/8 px-3 font-mono text-[10px] tracking-[0.14em] text-warning uppercase backdrop-blur-md lg:inline-flex">
-            Demo data
-          </span>
           <Link href="/workspace" className={cn(buttonVariants({ size: 'sm' }), 'h-8 px-3.5')}>
             <Plus />
             <span>New mission</span>

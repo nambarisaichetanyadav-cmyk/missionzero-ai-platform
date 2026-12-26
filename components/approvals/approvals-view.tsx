@@ -6,7 +6,6 @@ import {
   Check,
   Database,
   Globe,
-  Info,
   Mail,
   Share2,
   ShieldCheck,
@@ -19,7 +18,7 @@ import { TimeAgo } from '@/components/shared/time-ago'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/controls'
-import { Notice, Panel } from '@/components/ui/panel'
+import { Panel } from '@/components/ui/panel'
 import { agentMap } from '@/lib/demo-data'
 import { approvalStatusTone, toneSoft } from '@/lib/tone'
 import type { Approval, ApprovalStatus, Tone } from '@/lib/types'
@@ -67,11 +66,6 @@ export function ApprovalsView() {
         }
       />
 
-      <Notice tone="warning" icon={<Info />} className="mb-5">
-        Demo mode: approving or rejecting only records your decision in this browser. No email is sent, no file is
-        shared, nothing is published or scheduled.
-      </Notice>
-
       {lastDecision ? (
         <div
           role="status"
@@ -84,7 +78,7 @@ export function ApprovalsView() {
         >
           <span className="flex items-center gap-2">
             {lastDecision.decision === 'approved' ? <Check className="size-4" /> : <X className="size-4" />}
-            “{lastDecision.title}” recorded as {lastDecision.decision}. Nothing was executed in demo mode.
+            “{lastDecision.title}” recorded as {lastDecision.decision}.
           </span>
           <button
             type="button"
@@ -191,7 +185,7 @@ export function ApprovalsView() {
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                       <p className="text-[11px] leading-relaxed text-muted-foreground">
-                        Recording a decision here does not execute anything in this demo.
+                        Decisions are recorded inside your private workspace.
                       </p>
                       <div className="flex items-center gap-2">
                         <Button variant="danger" onClick={() => decide(approval, 'rejected')}>

@@ -31,7 +31,11 @@ export function ActivityList({
   const visible = typeof limit === 'number' ? events.slice(0, limit) : events
 
   if (visible.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">No activity matches this filter yet.</p>
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        No activity yet. Create a task or run a mission to see live events.
+      </p>
+    )
   }
 
   return (

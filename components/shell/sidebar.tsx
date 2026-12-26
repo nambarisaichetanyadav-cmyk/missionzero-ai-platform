@@ -4,8 +4,8 @@ import { useId } from 'react'
 import Link, { useLinkStatus } from 'next/link'
 import { usePathname } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
-import { RotateCcw } from 'lucide-react'
-import { useMissionActions, useMissionState } from '@/components/providers/mission-provider'
+import { ShieldCheck } from 'lucide-react'
+import { useMissionState } from '@/components/providers/mission-provider'
 import { BrandMark } from '@/components/shared/brand'
 import { Eyebrow } from '@/components/ui/panel'
 import { useRuns } from '@/lib/hooks/use-mission-run'
@@ -29,7 +29,6 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
   )
   const executing = useMissionState((state) => state.tasks.filter((task) => task.status === 'executing').length)
   const { activeCount } = useRuns()
-  const { resetDemo } = useMissionActions()
 
   function badgeFor(item: NavItem): { text: string; tone: Tone } | null {
     if (item.href === '/approvals' && pendingApprovals > 0) return { text: String(pendingApprovals), tone: 'warning' }
@@ -125,30 +124,18 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="glass-inset relative space-y-3 overflow-hidden rounded-2xl p-4">
+      <div className="glass-inset relative space-y-2.5 overflow-hidden rounded-2xl p-4">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-8 size-28 rounded-full bg-primary/20 blur-2xl"
+          className="pointer-events-none absolute -top-10 -right-8 size-28 rounded-full bg-accent/15 blur-2xl"
         />
         <div className="relative flex items-center gap-2">
-          <span className="relative flex size-2">
-            <span className="absolute inline-flex size-full animate-ping-soft rounded-full bg-warning" />
-            <span className="relative inline-flex size-2 rounded-full bg-warning" />
-          </span>
-          <span className="text-xs font-medium">Demo workspace</span>
+          <ShieldCheck aria-hidden="true" className="size-3.5 text-positive" />
+          <span className="text-xs font-medium">Private workspace</span>
         </div>
         <p className="relative text-xs leading-relaxed text-muted-foreground">
-          Seeded tasks, files and approvals are sample data. Tasks you add, AI Workspace runs and generated files are saved
-          to your workspace database — open Execution History to revisit any run.
+          Your chats, tasks, AI Workspace missions and generated files are private to your account and saved to Neon Postgres.
         </p>
-        <button
-          type="button"
-          onClick={resetDemo}
-          className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-muted-foreground transition-colors outline-none hover:border-accent/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <RotateCcw aria-hidden="true" className="size-3" />
-          Reset demo data
-        </button>
       </div>
     </div>
   )

@@ -107,11 +107,11 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
 
       {tasksError ? (
         <Notice tone="warning" icon={<CircleAlert />} className="mb-5">
-          {tasksError} Showing sample tasks until saved tasks can be loaded.
+          {tasksError}
         </Notice>
       ) : tasksWriteError ? (
         <Notice tone="warning" icon={<CircleAlert />} className="mb-5">
-          {tasksWriteError} The board was refreshed from the saved tasks.
+          {tasksWriteError} The board was refreshed from your saved tasks.
         </Notice>
       ) : null}
 
@@ -181,14 +181,25 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
 
       {baseFiltered.length === 0 ? (
         <Panel className="flex flex-col items-center gap-3 p-10 text-center">
-          <p className="text-sm font-medium">No tasks match these filters.</p>
-          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Try a different search term, or clear the filters to see the whole board again.
+          <p className="text-sm font-medium">
+            {tasks.length === 0 ? 'No tasks yet.' : 'No tasks match these filters.'}
           </p>
-          <Button variant="glass" size="sm" onClick={clearFilters}>
-            <RotateCcw />
-            Clear filters
-          </Button>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+            {tasks.length === 0
+              ? 'Create your first task to track work privately in your MissionZero workspace.'
+              : 'Try a different search term, or clear the filters to see the whole board again.'}
+          </p>
+          {tasks.length === 0 ? (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus />
+              New task
+            </Button>
+          ) : (
+            <Button variant="glass" size="sm" onClick={clearFilters}>
+              <RotateCcw />
+              Clear filters
+            </Button>
+          )}
         </Panel>
       ) : (
         <div
@@ -270,8 +281,8 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
         {tasksStatus === 'loading'
           ? 'Loading your saved tasks…'
           : tasksPersistent
-            ? 'Tasks you add are saved to your workspace database and restored when you come back; seeded sample tasks stay in this browser.'
-            : 'Saved tasks could not be stored right now, so everything on this board is stored in this browser tab.'}
+            ? 'All tasks are saved privately to your account in Neon Postgres and restored whenever you sign back in.'
+            : 'Saved tasks could not be loaded right now. Please try again in a moment.'}
       </p>
 
       <TaskDrawer

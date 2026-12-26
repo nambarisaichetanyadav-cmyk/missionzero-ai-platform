@@ -15,9 +15,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Select } from '@/components/ui/controls'
 import { Notice, Panel, PanelHeading } from '@/components/ui/panel'
 import { Progress } from '@/components/ui/progress'
-import { agents, analyticsTotals, completionTrend, timeSaved } from '@/lib/demo-data'
-import { formatHours } from '@/lib/format'
+import { agents } from '@/lib/demo-data'
+import { useRuns } from '@/lib/hooks/use-mission-run'
 import { fetchIntegrationStatus } from '@/lib/integrations/status-client'
+import { buildRealCompletionTrend, computeRealTotals } from '@/lib/stats'
 import type { ActivityType } from '@/lib/types'
 import type { IntegrationStatus } from '@/lib/integrations/types'
 
@@ -41,6 +42,8 @@ const EVENT_FILTERS: { value: 'all' | ActivityType; label: string }[] = [
 
 export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationStatus }) {
   const activities = useMissionState((state) => state.activities)
+  const tasks = useMissionState((state) => state.tasks)
+  const { runs } = useRuns()
   const [eventType, setEventType] = useState<'all' | ActivityType>('all')
   const { data, error: statusError } = useSWR<IntegrationStatus>(
     '/api/system/status',
@@ -54,8 +57,13 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
   )
   const status = data ?? initialStatus
 
-  const totalAgentTasks = agents.reduce((sum, agent) => sum + agent.tasksCompleted, 0)
-  const weeklyMinutes = timeSaved.slice(-7).reduce((sum, point) => sum + point.minutes, 0)
+  const totals = computeRealTotals(runs, tasks)
+  const trendData = buildRealCompletionTrend(runs, tasks, 14)
+  const agentCounts = agents.map((agent) => ({
+    agent,
+    count: tasks.filter((task) => task.agentId === agent.id).length,
+  }))
+  const totalAssigned = agentCounts.reduce((sum, item) => sum + item.count, 0)
   const filteredEvents = useMemo(
     () =>
       eventType === 'all'
@@ -73,40 +81,39 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
       <PageHeader
         eyebrow="Activity & Analytics"
         title="Proof of work, not just promises."
-        description="What your agents finished, how reliably they finished it, and an estimate of the time each mission gave back to you. Anything marked as an estimate is calculated from sample handling times."
-        actions={<Badge tone="neutral">Sample data · resets on reload</Badge>}
+        description="Live metrics computed from your private tasks and AI Workspace executions in Neon Postgres."
+        actions={<Badge tone="positive" dot>Live account data</Badge>}
       />
 
       <section aria-label="Productivity summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
-          label="Tasks completed · 30 days"
-          value={analyticsTotals.tasksCompleted30d}
-          hint={`${analyticsTotals.tasksCompletedDelta} vs previous 30 days`}
+          label="Executions completed"
+          value={totals.totalFinished}
+          hint={`${totals.completedRuns} workspace runs · ${totals.completedTasks} tasks`}
           icon={CheckCheck}
           tone="positive"
         />
         <StatTile
-          label="Time saved · 30 days"
-          value={analyticsTotals.hoursSaved30d}
-          unit="hours"
-          hint={`Estimate, not measured · ${analyticsTotals.hoursSavedDelta} vs previous month`}
+          label="Workspace runs"
+          value={runs.length}
+          hint={`${totals.failedRuns} failed`}
           icon={Timer}
           tone="accent"
           delay={30}
         />
         <StatTile
-          label="Average turnaround"
-          value={analyticsTotals.avgTurnaroundMinutes}
-          unit="min"
-          hint={`${analyticsTotals.avgTurnaroundDelta} faster than last month`}
+          label="Average run time"
+          value={totals.avgDurationSec > 0 ? totals.avgDurationSec : '—'}
+          unit={totals.avgDurationSec > 0 ? 'sec' : undefined}
+          hint={totals.completedRuns > 0 ? 'From completed workspace runs' : 'No completed runs yet'}
           icon={TrendingUp}
           tone="primary"
           delay={60}
         />
         <StatTile
           label="Mission success rate"
-          value={`${analyticsTotals.successRate}%`}
-          hint={`${analyticsTotals.approvalsApproved} of ${analyticsTotals.approvalRequests} approval requests approved`}
+          value={totals.totalTerminal > 0 ? `${totals.successRate}%` : '—'}
+          hint={totals.totalTerminal > 0 ? `${totals.totalFinished} of ${totals.totalTerminal} finished` : 'No finished executions yet'}
           icon={ShieldCheck}
           tone="warning"
           delay={90}
@@ -116,13 +123,12 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Panel className="p-5 sm:p-6 animate-rise">
           <PanelHeading
-            eyebrow="Task completion trend"
+            eyebrow="Execution trend"
             title="Finished vs planned"
-            description="Tasks completed each day against what was planned, last 14 days (sample values)."
-            action={<Badge tone="positive">+18%</Badge>}
+            description="Your real tasks and workspace runs over the last 14 days."
           />
           <ChartContainer config={completionConfig} className="mt-5 aspect-auto h-60 w-full">
-            <AreaChart data={completionTrend} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
+            <AreaChart data={trendData} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillCompleted" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--color-completed)" stopOpacity={0.38} />
@@ -162,24 +168,19 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
 
         <Panel className="p-5 sm:p-6 animate-rise" style={{ animationDelay: '40ms' }}>
           <PanelHeading
-            eyebrow="Time saved · estimate"
-            title="Minutes returned per day"
-            description="Estimated manual time avoided each day, based on sample average handling times per task type."
-            action={<Badge tone="accent">{formatHours(weeklyMinutes)} this week · est.</Badge>}
+            eyebrow="Volume by day"
+            title="Completed per day"
+            description="Total tasks and workspace runs completed each day over the last 14 days."
           />
           <ChartContainer config={timeSavedConfig} className="mt-5 aspect-auto h-60 w-full">
-            <BarChart data={timeSaved} margin={{ top: 8, right: 6, left: -6, bottom: 0 }}>
+            <BarChart data={trendData} margin={{ top: 8, right: 6, left: -6, bottom: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={10} minTickGap={22} />
-              <YAxis tickLine={false} axisLine={false} width={40} />
+              <YAxis tickLine={false} axisLine={false} width={40} allowDecimals={false} />
               <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
-              <Bar dataKey="minutes" fill="var(--color-minutes)" radius={[6, 6, 2, 2]} maxBarSize={18} />
+              <Bar dataKey="completed" fill="var(--color-minutes)" radius={[6, 6, 2, 2]} maxBarSize={18} />
             </BarChart>
           </ChartContainer>
-          <Notice className="mt-3">
-            Estimates only: each completed task type is multiplied by a sample manual handling time. They are not measured
-            against your calendar.
-          </Notice>
         </Panel>
       </div>
 
@@ -191,8 +192,8 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
             description="How the completed task volume splits across your agents."
           />
           <ul className="mt-5 space-y-4">
-            {agents.map((agent) => {
-              const share = Math.round((agent.tasksCompleted / totalAgentTasks) * 100)
+            {agentCounts.map(({ agent, count }) => {
+              const share = totalAssigned > 0 ? Math.round((count / totalAssigned) * 100) : 0
               return (
                 <li key={agent.id} className="space-y-2">
                   <div className="flex items-center gap-3">
@@ -200,14 +201,14 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm">{agent.name}</span>
-                        <span className="nums text-sm font-medium">{share}%</span>
+                        <span className="nums text-sm font-medium">{totalAssigned > 0 ? `${share}%` : '—'}</span>
                       </div>
                       <p className="nums mt-0.5 font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase">
-                        {agent.tasksCompleted} tasks · {agent.avgMinutes} min avg
+                        {count} assigned tasks
                       </p>
                     </div>
                   </div>
-                  <Progress value={share} tone={agent.tone} label={`${agent.name} share of completed tasks`} />
+                  <Progress value={share} tone={agent.tone} label={`${agent.name} share of assigned tasks`} />
                 </li>
               )
             })}
@@ -242,11 +243,11 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
       <Panel id="system" className="mt-5 scroll-mt-24 p-5 sm:p-6 animate-rise">
         <PanelHeading
           eyebrow="System status"
-          title="What is real and what is demo"
-          description="AI Workspace missions run as a two-model team: Gemini AI drafts each step and Sarvam AI reviews and finalises it through a server route. Here is exactly what this build is running and what is still sample data."
+          title="Connected integrations"
+          description="Live status of Gemini AI, Sarvam AI, Tavily Search and Neon Postgres configured on the server."
           action={
-            <Badge tone={status.mode === 'connected' ? 'positive' : 'accent'} dot>
-              {status.mode === 'connected' ? 'Connected' : 'Demo mode'}
+            <Badge tone={status.mode === 'connected' ? 'positive' : 'warning'} dot>
+              {status.mode === 'connected' ? 'Connected' : 'Not configured'}
             </Badge>
           }
         />
@@ -321,7 +322,7 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
           </div>
           <div className="rounded-xl border border-border bg-background/35 px-3.5 py-3">
             <dt className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">Storage</dt>
-            <dd className="mt-1 text-foreground/90">In-memory demo state; resets on reload</dd>
+            <dd className="mt-1 text-foreground/90">Neon Postgres — strictly private per Clerk user account</dd>
           </div>
         </dl>
       </Panel>

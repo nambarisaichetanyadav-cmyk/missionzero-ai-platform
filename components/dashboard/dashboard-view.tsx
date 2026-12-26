@@ -1,9 +1,10 @@
 'use client'
 
-import { useUser } from '@clerk/nextjs'
+import { useAuth, useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpRight, CheckCheck, FileText, Gauge, LoaderCircle, ShieldCheck } from 'lucide-react'
+import useSWR from 'swr'
+import { ArrowUpRight, CheckCheck, FileText, Gauge, LoaderCircle, MessageSquareText } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { CollaborationPanel } from '@/components/dashboard/collaboration-panel'
 import { LiveMissionCard } from '@/components/dashboard/live-mission-card'
@@ -21,10 +22,13 @@ import { Progress } from '@/components/ui/progress'
 import { AgentNetwork, NetworkLegend } from '@/components/visual/agent-network'
 import { IntelligenceCore } from '@/components/visual/intelligence-core'
 import { executionNetwork, type NetworkNode } from '@/lib/agent-network'
-import { agents, analyticsTotals, completionTrend } from '@/lib/demo-data'
+import { agents } from '@/lib/demo-data'
+import type { MissionFileMeta } from '@/lib/agents/types'
+import { ApiError, apiGet } from '@/lib/api-client'
 import { titleCase } from '@/lib/format'
 import { useRuns } from '@/lib/hooks/use-mission-run'
 import { getAgentExecution } from '@/lib/selectors'
+import { buildRealCompletionTrend, computeRealTotals } from '@/lib/stats'
 import { cn } from '@/lib/utils'
 
 const completionConfig: ChartConfig = {
@@ -57,22 +61,32 @@ function networkSummary(nodes: NetworkNode[]): string {
 
 export function DashboardView({ todayLabel }: { todayLabel: string }) {
   const router = useRouter()
+  const { userId, isLoaded } = useAuth()
   const { user } = useUser()
   const displayFirstName = user?.firstName || user?.username || 'there'
   const tasks = useMissionState((state) => state.tasks)
-  const files = useMissionState((state) => state.files)
-  const approvals = useMissionState((state) => state.approvals)
   const activities = useMissionState((state) => state.activities)
   const mission = useMissionState((state) => state.mission)
   const { runs } = useRuns()
+
+  const filesRequest = useSWR<{ ok: true; files: MissionFileMeta[] }>(
+    isLoaded && userId ? ['/api/files', userId] : null,
+    ([url]: [string, string]) => apiGet<{ ok: true; files: MissionFileMeta[] }>(url),
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
+    },
+  )
+  const files = filesRequest.data?.files ?? []
 
   const executing = tasks.filter((task) => task.status === 'executing').length
   const pending = tasks.filter((task) => task.status === 'pending').length
   const completedTasks = tasks.filter((task) => task.status === 'completed').length
   const completedRuns = runs.filter((run) => run.status === 'completed').length
   const completedExecutions = completedTasks + completedRuns
-  const pendingApprovals = approvals.filter((approval) => approval.status === 'pending').length
   const onlineAgents = agents.filter((agent) => agent.availability === 'online').length
+  const totals = computeRealTotals(runs, tasks)
+  const trendData = buildRealCompletionTrend(runs, tasks, 14)
 
   const nodes = executionNetwork(tasks, mission)
   const activeAgents = nodes.filter((node) => node.state === 'executing').length
@@ -180,8 +194,12 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
         />
         <StatTile
           label="Success rate"
-          value={`${analyticsTotals.successRate}%`}
-          hint={`${analyticsTotals.approvalsApproved} of ${analyticsTotals.approvalRequests} approval requests approved`}
+          value={totals.totalTerminal > 0 ? `${totals.successRate}%` : '—'}
+          hint={
+            totals.totalTerminal > 0
+              ? `${totals.totalFinished} of ${totals.totalTerminal} finished executions succeeded`
+              : 'Run a mission or complete a task to see live stats'
+          }
           icon={Gauge}
           tone="warning"
           delay={120}
@@ -233,11 +251,16 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
           <PanelHeading
             eyebrow="Execution trend"
             title="Finished vs planned"
-            description="Tasks completed each day against what was planned, last 14 days (sample values)."
-            action={<Badge tone="positive">+18%</Badge>}
+            description="Your real tasks and workspace runs over the last 14 days."
+            action={
+              <Link href="/chat" className={cn(buttonVariants({ variant: 'glass', size: 'sm' }))}>
+                <MessageSquareText />
+                Ask Sarvam AI
+              </Link>
+            }
           />
           <ChartContainer config={completionConfig} className="mt-5 aspect-auto h-56 w-full">
-            <AreaChart data={completionTrend} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
+            <AreaChart data={trendData} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id="dashboardFillCompleted" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--color-completed)" stopOpacity={0.42} />
@@ -293,6 +316,9 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
           <ul className="mt-5 space-y-4">
             {agentPerformance.map(({ agent, execution }) => {
               const stateMeta = AGENT_STATE_LABEL[execution.state]
+              const doneCount = execution.assigned.filter((task) => task.status === 'completed').length
+              const totalCount = execution.assigned.length
+              const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0
               return (
                 <li key={agent.id}>
                   <div className="flex items-center gap-3">
@@ -300,11 +326,11 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-medium">{agent.name}</span>
-                        <span className="nums text-sm font-medium">{agent.successRate}%</span>
+                        <span className="nums text-sm font-medium">{totalCount > 0 ? `${pct}%` : '—'}</span>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2">
                         <span className="nums font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase">
-                          {agent.tasksCompleted} done · {agent.avgMinutes} min avg
+                          {doneCount} done · {totalCount} assigned
                         </span>
                         <span
                           className={cn(
@@ -318,10 +344,10 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
                     </div>
                   </div>
                   <Progress
-                    value={agent.successRate}
+                    value={pct}
                     tone={agent.tone}
                     className="mt-2 h-1"
-                    label={`${agent.name} success rate`}
+                    label={`${agent.name} completion rate`}
                   />
                 </li>
               )
@@ -365,33 +391,39 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
                 </Badge>
               }
             />
-            <ul className="mt-4 space-y-2">
-              {latestFiles.map((file) => (
-                <li key={file.id}>
-                  <Link
-                    href="/vault"
-                    className="glass-inset group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors outline-none hover:border-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"
+            {latestFiles.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">
+                No generated documents yet. Launch a mission in AI Workspace to create real PDF, DOCX or PPTX files.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {latestFiles.map((file) => (
+                  <li key={file.id}>
+                    <Link
+                      href="/vault"
+                      className="glass-inset group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors outline-none hover:border-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <FileText className="size-3.5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-medium">{file.name}</span>
-                      <span className="mt-0.5 block font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
-                        {file.format.toUpperCase()} · {file.sizeKb} KB · {titleCase(file.kind)}
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"
+                      >
+                        <FileText className="size-3.5" />
                       </span>
-                    </span>
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-accent"
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium">{file.name}</span>
+                        <span className="mt-0.5 block font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
+                          {file.format.toUpperCase()} · {Math.max(1, Math.round(file.sizeBytes / 1024))} KB · {titleCase(file.kind)}
+                        </span>
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-accent"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             <Link
               href="/vault"
               className="mt-3 inline-flex items-center gap-1 px-1 text-xs font-medium text-accent underline-offset-4 hover:underline"

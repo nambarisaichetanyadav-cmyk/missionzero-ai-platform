@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { ApiError, apiGet } from '@/lib/api-client'
-import { agentMap, seedActivities, seedApprovals, seedFiles, seedMission, seedTasks } from '@/lib/demo-data'
+import { agentMap } from '@/lib/demo-data'
 import { uid } from '@/lib/format'
 import { buildApproval, createSarvamMission, filesFromOutputs, getMissionProgress } from '@/lib/mission-factory'
 import type { OrchestratorDraft } from '@/lib/orchestrator/types'
@@ -43,23 +43,35 @@ export interface MissionState {
   tasksPersistent: boolean
 }
 
+const EMPTY_MISSION: MissionRun = {
+  id: 'idle',
+  title: 'No active mission',
+  prompt: '',
+  language: 'auto',
+  status: 'cancelled',
+  createdAt: new Date(0).toISOString(),
+  elapsedMs: 0,
+  steps: [],
+  timeline: [],
+  sources: 'sarvam',
+  summary: '',
+  plannedOutputs: [],
+  approvalRequested: false,
+  outputFileIds: [],
+  taskId: '',
+}
+
 function createInitialState(): MissionState {
   return {
     tasksStatus: 'loading',
     tasksError: null,
     tasksWriteError: null,
     tasksPersistent: false,
-    tasks: seedTasks.map((task) => ({ ...task, subtasks: task.subtasks.map((subtask) => ({ ...subtask })) })),
-    approvals: seedApprovals.map((approval) => ({ ...approval, details: [...approval.details] })),
-    files: seedFiles.map((file) => ({ ...file, tags: [...file.tags] })),
-    activities: seedActivities.map((activity) => ({ ...activity })),
-    mission: {
-      ...seedMission,
-      steps: seedMission.steps.map((step) => ({ ...step })),
-      timeline: seedMission.timeline.map((entry) => ({ ...entry })),
-      plannedOutputs: seedMission.plannedOutputs.map((output) => ({ ...output })),
-      outputFileIds: [...seedMission.outputFileIds],
-    },
+    tasks: [],
+    approvals: [],
+    files: [],
+    activities: [],
+    mission: EMPTY_MISSION,
   }
 }
 
@@ -83,7 +95,7 @@ function logActivity(
   activities: ActivityEvent[],
   event: { type: ActivityType; title: string; description: string; agentId?: AgentId; demo?: boolean },
 ): ActivityEvent[] {
-  return [{ id: uid('act'), at: new Date().toISOString(), demo: true, ...event }, ...activities]
+  return [{ id: uid('act'), at: new Date().toISOString(), demo: false, ...event }, ...activities]
 }
 
 function tickMission(state: MissionState, deltaMs: number): MissionState {
@@ -325,8 +337,8 @@ function reducer(state: MissionState, action: Action): MissionState {
       const approved = action.decision === 'approved'
       const resolvedAt = new Date().toISOString()
       const outcome = approved
-        ? 'Recorded as approved in demo mode. Nothing was sent, shared or published.'
-        : 'Recorded as rejected in demo mode. The agent stopped this branch.'
+        ? 'Approved. Action recorded for this mission.'
+        : 'Rejected. The agent stopped this branch.'
 
       return {
         ...state,
@@ -349,7 +361,7 @@ function reducer(state: MissionState, action: Action): MissionState {
         activities: logActivity(state.activities, {
           type: approved ? 'approved' : 'rejected',
           title: approved ? 'Action approved' : 'Action rejected',
-          description: `“${approval.title}” was ${action.decision} by you. Nothing was executed in demo mode.`,
+          description: `“${approval.title}” was ${action.decision} by you.`,
           agentId: approval.agentId,
         }),
       }
@@ -387,9 +399,9 @@ function reducer(state: MissionState, action: Action): MissionState {
                 progress,
                 outcome:
                   action.status === 'completed'
-                    ? (item.outcome ?? 'Marked complete by you in demo mode.')
+                    ? (item.outcome ?? 'Marked complete by you.')
                     : action.status === 'failed'
-                      ? (item.outcome ?? 'Marked failed by you in demo mode.')
+                      ? (item.outcome ?? 'Marked failed by you.')
                       : item.outcome,
                 subtasks: action.status === 'completed' ? item.subtasks.map((subtask) => ({ ...subtask, done: true })) : item.subtasks,
               },
@@ -397,7 +409,7 @@ function reducer(state: MissionState, action: Action): MissionState {
         activities: logActivity(state.activities, {
           type: activityType,
           title: `Task moved to ${action.status}`,
-          description: `“${task.title}” was moved by you. Status changes are local to this demo.`,
+          description: `“${task.title}” was moved to ${action.status}.`,
           agentId: task.agentId,
         }),
       }
