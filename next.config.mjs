@@ -8,7 +8,7 @@ const nextConfig = {
   },
   // Document generators and PDF parsing rely on Node-only internals; keeping
   // them external avoids bundling font/worker assets incorrectly.
-  serverExternalPackages: ['pdfkit', 'mammoth', 'unpdf', 'pptxgenjs', 'docx'],
+  serverExternalPackages: ['pdfkit', 'mammoth', 'unpdf', 'docx'],
   // The PDF renderer reads embedded Indic fonts at runtime from this folder.
   outputFileTracingIncludes: {
     '/api/missions': ['./lib/deliverables/fonts/**/*'],
