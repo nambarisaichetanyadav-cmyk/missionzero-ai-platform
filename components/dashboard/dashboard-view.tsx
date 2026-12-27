@@ -4,7 +4,7 @@ import { useAuth, useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowUpRight, CheckCheck, FileText, Gauge, LoaderCircle, MessageSquareText } from 'lucide-react'
+import { ArrowUpRight, CheckCheck, FilePlus2, FileText, Gauge, LoaderCircle, MessageSquareText, Presentation, Target } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { CollaborationPanel } from '@/components/dashboard/collaboration-panel'
 import { FocusSprintCard } from '@/components/dashboard/focus-sprint-card'
@@ -124,8 +124,11 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
               <h1 className="text-[2rem] font-semibold tracking-[-0.04em] text-white text-balance sm:text-[2.85rem] sm:leading-[1.04]">
                 Welcome back, {displayFirstName}.
               </h1>
+              <p className="text-sm font-medium text-positive">
+                What&apos;s your mission today?
+              </p>
               <p className="max-w-xl text-sm leading-relaxed text-zinc-400 text-pretty">
-                Stop procrastinating and kill blank-page paralysis. Speak the task you&apos;ve been avoiding, launch a
+                From intention to execution. Speak the task you&apos;ve been avoiding, launch a
                 5-minute focus sprint, or let MissionZero&apos;s agents plan, research, and draft the finished deliverable.
               </p>
             </div>
@@ -134,11 +137,41 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
                 router.push(`/workspace?prompt=${encodeURIComponent(prompt)}&lang=${encodeURIComponent(language)}`)
               }
               suggestions={[
-                { label: 'Vendor comparison memo', prompt: 'Compare our three vendor proposals and draft a leadership memo.' },
+                { label: 'AI in Healthcare deck', prompt: 'Create a 10-slide PPTX presentation about Artificial Intelligence in Healthcare.' },
                 { label: '14-day revision plan', prompt: 'Build a 14-day revision plan for a Class 12 physics board exam, two hours a day.' },
                 { label: 'Follow-up emails', prompt: 'Write follow-up emails to the eight leads from last week’s demo day.' },
               ]}
             />
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Link
+                href="/chat"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121216] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                <MessageSquareText className="size-3.5 text-positive" aria-hidden="true" />
+                AI Assistant
+              </Link>
+              <Link
+                href="/documents"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121216] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                <FilePlus2 className="size-3.5 text-accent" aria-hidden="true" />
+                Create Document
+              </Link>
+              <Link
+                href="/presentations"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121216] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                <Presentation className="size-3.5 text-primary" aria-hidden="true" />
+                Create Presentation
+              </Link>
+              <Link
+                href="/focus"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#121216] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                <Target className="size-3.5 text-warning" aria-hidden="true" />
+                Focus Mode
+              </Link>
+            </div>
           </div>
 
           <div className="hud-corners relative min-h-[290px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#070709] sm:min-h-[330px]">

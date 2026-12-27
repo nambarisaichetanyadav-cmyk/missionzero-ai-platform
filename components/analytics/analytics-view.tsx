@@ -1,10 +1,11 @@
 'use client'
 
+import { useAuth } from '@clerk/nextjs'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import useSWR from 'swr'
-import { ArrowUpRight, CheckCheck, CircleAlert, Cpu, Route, Search, ShieldCheck, Sparkles, Timer, TrendingUp } from 'lucide-react'
+import { ArrowUpRight, CheckCheck, CircleAlert, Cpu, FileText, Flame, Route, Search, ShieldCheck, Sparkles, Timer, TrendingUp } from 'lucide-react'
 import { PageHeader } from '@/components/shell/page-header'
 import { useMissionState } from '@/components/providers/mission-provider'
 import { ActivityList } from '@/components/shared/activity-list'
@@ -15,7 +16,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Select } from '@/components/ui/controls'
 import { Notice, Panel, PanelHeading } from '@/components/ui/panel'
 import { Progress } from '@/components/ui/progress'
+import type { MissionFileMeta } from '@/lib/agents/types'
+import { ApiError, apiGet } from '@/lib/api-client'
 import { agents } from '@/lib/demo-data'
+import type { FocusSummary } from '@/lib/focus/store'
 import { useRuns } from '@/lib/hooks/use-mission-run'
 import { fetchIntegrationStatus } from '@/lib/integrations/status-client'
 import { buildRealCompletionTrend, computeRealTotals } from '@/lib/stats'
@@ -27,8 +31,8 @@ const completionConfig: ChartConfig = {
   planned: { label: 'Planned', color: 'var(--chart-2)' },
 }
 
-const timeSavedConfig: ChartConfig = {
-  minutes: { label: 'Minutes saved (estimate)', color: 'var(--chart-3)' },
+const dailyVolumeConfig: ChartConfig = {
+  completed: { label: 'Completed', color: 'var(--chart-3)' },
 }
 
 const EVENT_FILTERS: { value: 'all' | ActivityType; label: string }[] = [
@@ -41,10 +45,30 @@ const EVENT_FILTERS: { value: 'all' | ActivityType; label: string }[] = [
 ]
 
 export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationStatus }) {
+  const { userId, isLoaded } = useAuth()
   const activities = useMissionState((state) => state.activities)
   const tasks = useMissionState((state) => state.tasks)
   const { runs } = useRuns()
   const [eventType, setEventType] = useState<'all' | ActivityType>('all')
+
+  const focusRequest = useSWR<{ ok: true; summary: FocusSummary }>(
+    isLoaded && userId ? ['/api/focus', userId] : null,
+    ([url]: [string, string]) => apiGet<{ ok: true; summary: FocusSummary }>(url),
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
+    },
+  )
+  const filesRequest = useSWR<{ ok: true; files: MissionFileMeta[] }>(
+    isLoaded && userId ? ['/api/files', userId] : null,
+    ([url]: [string, string]) => apiGet<{ ok: true; files: MissionFileMeta[] }>(url),
+    {
+      revalidateOnFocus: true,
+      shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
+    },
+  )
+  const focusSummary = focusRequest.data?.summary
+  const generatedFileCount = filesRequest.data?.files?.length ?? 0
   const { data, error: statusError } = useSWR<IntegrationStatus>(
     '/api/system/status',
     fetchIntegrationStatus,
@@ -120,6 +144,23 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
         />
       </section>
 
+      <section aria-label="Focus and deliverable summary" className="mt-3 grid gap-3 sm:grid-cols-2">
+        <StatTile
+          label="Focus sprints completed"
+          value={focusSummary?.totalCount ?? 0}
+          hint={`${focusSummary?.totalMinutes ?? 0} min focused · ${focusSummary?.streakDays ?? 0}d streak`}
+          icon={Flame}
+          tone="positive"
+        />
+        <StatTile
+          label="Verified files saved"
+          value={generatedFileCount}
+          hint="Real PDF, DOCX, PPTX and Markdown deliverables in My Files"
+          icon={FileText}
+          tone="accent"
+        />
+      </section>
+
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Panel className="p-5 sm:p-6 animate-rise">
           <PanelHeading
@@ -172,13 +213,13 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
             title="Completed per day"
             description="Total tasks and workspace runs completed each day over the last 14 days."
           />
-          <ChartContainer config={timeSavedConfig} className="mt-5 aspect-auto h-60 w-full">
+          <ChartContainer config={dailyVolumeConfig} className="mt-5 aspect-auto h-60 w-full">
             <BarChart data={trendData} margin={{ top: 8, right: 6, left: -6, bottom: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={10} minTickGap={22} />
               <YAxis tickLine={false} axisLine={false} width={40} allowDecimals={false} />
               <ChartTooltip content={<ChartTooltipContent hideIndicator />} />
-              <Bar dataKey="completed" fill="var(--color-minutes)" radius={[6, 6, 2, 2]} maxBarSize={18} />
+              <Bar dataKey="completed" fill="var(--color-completed)" radius={[6, 6, 2, 2]} maxBarSize={18} />
             </BarChart>
           </ChartContainer>
         </Panel>

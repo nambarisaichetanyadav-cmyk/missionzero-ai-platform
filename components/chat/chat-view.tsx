@@ -2,25 +2,31 @@
 
 import { useAuth } from '@clerk/nextjs'
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import useSWR, { preload, useSWRConfig } from 'swr'
 import {
   ArrowUp,
+  ArrowUpRight,
   Check,
   CircleAlert,
   Copy,
   ExternalLink,
+  FilePlus2,
   Globe,
+  ListPlus,
   LoaderCircle,
   MessageSquarePlus,
   MessageSquareText,
   Mic,
   PanelLeft,
+  Presentation,
+  Rocket,
   RotateCw,
   Sparkles,
   Square,
+  Target,
   Trash2,
   Volume2,
-  ArrowUpRight,
   Workflow,
 } from 'lucide-react'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
@@ -237,9 +243,58 @@ export function ChatView() {
   const audioCacheRef = useRef<Map<string, string[]>>(new Map())
   const playbackCancelRef = useRef(0)
 
+  const router = useRouter()
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const prefilledPromptRef = useRef(false)
+  const [taskActionState, setTaskActionState] = useState<Record<string, 'saving' | 'added' | string>>({})
+
+  function compactText(text: string, maxLen: number): string {
+    const cleaned = text.replace(/[#*`>_~]+/g, ' ').replace(/\s+/g, ' ').trim()
+    return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1).trim()}…` : cleaned
+  }
+
+  function contextGoal(messageIndex: number, assistantContent: string): string {
+    for (let i = messageIndex - 1; i >= 0; i -= 1) {
+      if (messages[i]?.role === 'user' && messages[i].content.trim()) {
+        return compactText(messages[i].content, 110)
+      }
+    }
+    return compactText(assistantContent, 110) || 'Follow up on AI Assistant plan'
+  }
+
+  async function addMessageAsTask(message: ChatMessageDTO, messageIndex: number) {
+    setTaskActionState((prev) => ({ ...prev, [message.id]: 'saving' }))
+    const rawTitle = contextGoal(messageIndex, message.content)
+    const title = rawTitle.length >= 4 ? rawTitle.slice(0, 120) : `Action: ${rawTitle}`.slice(0, 120)
+    const summary = compactText(message.content, 360) || 'Created from AI Assistant reply.'
+    const due = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          summary,
+          priority: 'medium',
+          agentId: 'research',
+          due,
+        }),
+      })
+      const payload = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null
+      if (!res.ok || !payload?.ok) {
+        throw new Error(payload?.message || `Could not save task (HTTP ${res.status}).`)
+      }
+      setTaskActionState((prev) => ({ ...prev, [message.id]: 'added' }))
+      void globalMutate((key) => Array.isArray(key) && key[0] === '/api/tasks')
+    } catch (error) {
+      setTaskActionState((prev) => ({
+        ...prev,
+        [message.id]: error instanceof Error ? error.message : 'Could not add task.',
+      }))
+    }
+  }
 
   useEffect(() => {
     if (prefilledPromptRef.current) return
@@ -934,7 +989,7 @@ export function ChatView() {
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-5">
-                {messages.map((message) => {
+                {messages.map((message, messageIndex) => {
                   const isUser = message.role === 'user'
                   const isSpeaking = speakingId === message.id
                   const isTtsLoading = ttsLoadingId === message.id
@@ -944,6 +999,11 @@ export function ChatView() {
                       : sourcesByMessageId[message.id]) ?? []
                   const latencyLabel = formatLatency(message.latencyMs)
                   const scriptBadge = !isUser ? detectScriptBadge(message.content) : null
+                  const taskState = taskActionState[message.id]
+                  const actionGoal = !isUser ? contextGoal(messageIndex, message.content) : ''
+                  const contextPrompt = !isUser
+                    ? `${actionGoal}\n\nContext from AI Assistant:\n${compactText(message.content, 650)}`
+                    : ''
                   return isUser ? (
                     <div key={message.id} className="flex justify-end">
                       <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-white/12 bg-zinc-800/90 px-4 py-2.5 text-[14.5px] leading-relaxed whitespace-pre-wrap text-white">
@@ -1003,6 +1063,83 @@ export function ChatView() {
                         <div className="border-b border-white/[0.06] pb-4">
                           <ChatMarkdown content={message.content} />
                         </div>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/workspace?prompt=${encodeURIComponent(contextPrompt)}&lang=auto`)
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/12 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
+                            title="Run this suggestion in AI Workspace with Research, Creation & Verification agents"
+                          >
+                            <Rocket className="size-3 text-positive" aria-hidden="true" />
+                            Execute as Mission
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void addMessageAsTask(message, messageIndex)}
+                            disabled={taskState === 'saving' || taskState === 'added'}
+                            className={cn(
+                              'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:cursor-default',
+                              taskState === 'added'
+                                ? 'border-positive/40 bg-positive/12 text-positive'
+                                : 'border-white/10 bg-[#121216] text-zinc-300 hover:border-white/25 hover:text-white',
+                            )}
+                            title="Save this suggestion to your private Task Centre in Neon Postgres"
+                          >
+                            {taskState === 'saving' ? (
+                              <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                            ) : taskState === 'added' ? (
+                              <Check className="size-3" aria-hidden="true" />
+                            ) : (
+                              <ListPlus className="size-3" aria-hidden="true" />
+                            )}
+                            {taskState === 'saving'
+                              ? 'Saving…'
+                              : taskState === 'added'
+                                ? 'Added to Missions'
+                                : 'Add to My Missions'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/documents?prompt=${encodeURIComponent(contextPrompt)}`)
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#121216] px-2 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                            title="Open Create Documents with this context pre-filled"
+                          >
+                            <FilePlus2 className="size-3" aria-hidden="true" />
+                            Create Document
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/presentations?prompt=${encodeURIComponent(contextPrompt)}`)
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#121216] px-2 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                            title="Open Create Presentations with this context pre-filled"
+                          >
+                            <Presentation className="size-3" aria-hidden="true" />
+                            Create Presentation
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/focus?goal=${encodeURIComponent(actionGoal)}`)
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#121216] px-2 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                            title="Start a 5-minute anti-procrastination sprint for this step"
+                          >
+                            <Target className="size-3 text-accent" aria-hidden="true" />
+                            Start Step
+                          </button>
+                        </div>
+                        {taskState && taskState !== 'saving' && taskState !== 'added' ? (
+                          <p className="text-[11px] text-warning">{taskState}</p>
+                        ) : null}
+                        <p className="font-mono text-[9.5px] tracking-[0.06em] text-zinc-500">
+                          Advice only — use an action above to queue a task or execute a real mission.
+                        </p>
                         {messageSources.length > 0 ? (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.1em] text-zinc-400 uppercase">

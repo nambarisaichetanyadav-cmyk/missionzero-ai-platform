@@ -162,9 +162,38 @@ export const focusSprints = pgTable(
     goal: text('goal').notNull(),
     durationMinutes: integer('duration_minutes').notNull(),
     taskId: text('task_id'),
+    missionId: text('mission_id'),
+    resultNote: text('result_note'),
     completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   },
   (table) => [index('focus_sprints_user_completed_idx').on(table.userId, table.completedAt)],
+)
+
+export const approvals = pgTable(
+  'approvals',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    category: text('category').$type<'email' | 'file' | 'publish' | 'calendar' | 'data'>().notNull().default('data'),
+    risk: text('risk').$type<'low' | 'medium' | 'high'>().notNull().default('medium'),
+    agentId: text('agent_id')
+      .$type<'research' | 'document' | 'study' | 'communication' | 'verification'>()
+      .notNull()
+      .default('verification'),
+    relatedTask: text('related_task').notNull().default(''),
+    whatHappens: text('what_happens').notNull(),
+    details: jsonb('details').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    ifApproved: text('if_approved').notNull().default('The action is marked approved for execution.'),
+    ifRejected: text('if_rejected').notNull().default('The action is blocked and will not proceed.'),
+    status: text('status').$type<'pending' | 'approved' | 'rejected'>().notNull().default('pending'),
+    outcome: text('outcome'),
+    requestedAt: timestamp('requested_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [index('approvals_user_requested_idx').on(table.userId, table.requestedAt)],
 )
 
 export type UserRow = typeof users.$inferSelect
@@ -174,3 +203,4 @@ export type TaskRow = typeof tasks.$inferSelect
 export type ChatThreadRow = typeof chatThreads.$inferSelect
 export type ChatMessageRow = typeof chatMessages.$inferSelect
 export type FocusSprintRow = typeof focusSprints.$inferSelect
+export type ApprovalRow = typeof approvals.$inferSelect

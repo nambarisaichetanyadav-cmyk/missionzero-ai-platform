@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowRight, CheckCircle2, Flame, Pause, Play, RotateCcw, Sparkles, Timer, Zap } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Coffee, Flame, Pause, Play, RotateCcw, Sparkles, Timer, Zap } from 'lucide-react'
 import { useMissionState } from '@/components/providers/mission-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,10 +12,12 @@ import { Panel, PanelHeading } from '@/components/ui/panel'
 import { Progress } from '@/components/ui/progress'
 import { ApiError, apiGet } from '@/lib/api-client'
 import type { FocusSummary } from '@/lib/focus/store'
+import { useRuns } from '@/lib/hooks/use-mission-run'
 import { cn } from '@/lib/utils'
 
 interface FocusApiResponse {
   ok: true
+  sprintId?: string
   summary: FocusSummary
 }
 
@@ -46,17 +48,24 @@ export function FocusSprintCard({
   const router = useRouter()
   const { userId, isLoaded } = useAuth()
   const tasks = useMissionState((state) => state.tasks)
+  const { runs } = useRuns()
 
   const [goal, setGoal] = useState(initialGoal)
   const [linkedTaskId, setLinkedTaskId] = useState<string | null>(initialTaskId)
+  const [linkedMissionId, setLinkedMissionId] = useState<string | null>(null)
   const [durationMin, setDurationMin] = useState<number>(25)
   const [secondsLeft, setSecondsLeft] = useState<number>(25 * 60)
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveNote, setSaveNote] = useState<string | null>(null)
+  const [lastSprintId, setLastSprintId] = useState<string | null>(null)
+  const [resultNote, setResultNote] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+  const [noteSaved, setNoteSaved] = useState(false)
   const goalRef = useRef(goal)
   const taskIdRef = useRef(linkedTaskId)
+  const missionIdRef = useRef(linkedMissionId)
 
   useEffect(() => {
     goalRef.current = goal
@@ -65,6 +74,10 @@ export function FocusSprintCard({
   useEffect(() => {
     taskIdRef.current = linkedTaskId
   }, [linkedTaskId])
+
+  useEffect(() => {
+    missionIdRef.current = linkedMissionId
+  }, [linkedMissionId])
 
   useEffect(() => {
     if (initialGoal) setGoal(initialGoal)
@@ -103,10 +116,16 @@ export function FocusSprintCard({
     [tasks],
   )
 
+  const recentMissions = useMemo(
+    () => runs.filter((run) => run.title || run.prompt).slice(0, 6),
+    [runs],
+  )
+
   const persistCompletion = useCallback(
     async (minutes: number) => {
       setSaving(true)
       setSaveNote(null)
+      setNoteSaved(false)
       try {
         const res = await fetch('/api/focus', {
           method: 'POST',
@@ -115,12 +134,14 @@ export function FocusSprintCard({
             goal: goalRef.current.trim() || 'Focus sprint',
             durationMinutes: minutes,
             taskId: taskIdRef.current,
+            missionId: missionIdRef.current,
           }),
         })
         const payload = (await res.json().catch(() => null)) as FocusApiResponse | { message?: string } | null
         if (!res.ok || !payload || !('summary' in payload)) {
           throw new Error(payload && 'message' in payload ? payload.message : 'Could not save sprint.')
         }
+        if (payload.sprintId) setLastSprintId(payload.sprintId)
         await mutateFocus(payload, { revalidate: false })
         setSaveNote('Saved to your private focus history.')
       } catch {
@@ -131,6 +152,26 @@ export function FocusSprintCard({
     },
     [mutateFocus],
   )
+
+  async function saveResultNote() {
+    const note = resultNote.trim()
+    if (!lastSprintId || !note) return
+    setSavingNote(true)
+    try {
+      const res = await fetch('/api/focus', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sprintId: lastSprintId, resultNote: note }),
+      })
+      const payload = (await res.json().catch(() => null)) as FocusApiResponse | null
+      if (res.ok && payload && 'summary' in payload) {
+        await mutateFocus(payload, { revalidate: false })
+        setNoteSaved(true)
+      }
+    } finally {
+      setSavingNote(false)
+    }
+  }
 
   useEffect(() => {
     if (!running) return
@@ -243,6 +284,34 @@ export function FocusSprintCard({
             />
           </div>
 
+          {recentMissions.length > 0 ? (
+            <div className="space-y-1.5">
+              <label htmlFor="focus-mission-select" className="font-mono text-[9.5px] tracking-[0.12em] text-zinc-500 uppercase">
+                Link a mission (optional)
+              </label>
+              <select
+                id="focus-mission-select"
+                value={linkedMissionId ?? ''}
+                onChange={(event) => {
+                  const id = event.target.value || null
+                  setLinkedMissionId(id)
+                  const selectedMission = recentMissions.find((item) => item.id === id)
+                  if (selectedMission && !goal.trim()) {
+                    setGoal((selectedMission.title || selectedMission.prompt).slice(0, 120))
+                  }
+                }}
+                className="h-9 w-full rounded-lg border border-white/10 bg-[#09090c] px-3 text-xs text-zinc-200 outline-none focus:border-white/30"
+              >
+                <option value="">No linked mission</option>
+                {recentMissions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {(item.title || item.prompt).slice(0, 72)} ({item.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           {pendingTasks.length > 0 ? (
             <div className="space-y-1.5">
               <span className="font-mono text-[9.5px] tracking-[0.12em] text-zinc-500 uppercase">
@@ -318,6 +387,43 @@ export function FocusSprintCard({
             </Button>
           </div>
 
+          {finished ? (
+            <div className="space-y-2.5 rounded-xl border border-positive/30 bg-positive/8 p-3.5">
+              <div className="flex items-start gap-2">
+                <Coffee className="mt-0.5 size-4 shrink-0 text-positive" aria-hidden="true" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-white">Sprint complete — take a 5-minute break.</p>
+                  <p className="text-[11px] leading-relaxed text-zinc-300">
+                    Hydrate and stretch before your next block. Linked tasks are never marked complete automatically — update them in Task Centre when truly done.
+                  </p>
+                </div>
+              </div>
+              {lastSprintId ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={resultNote}
+                    onChange={(event) => {
+                      setResultNote(event.target.value)
+                      setNoteSaved(false)
+                    }}
+                    maxLength={240}
+                    placeholder="Record what you accomplished (optional)…"
+                    className="h-8 min-w-[200px] flex-1 rounded-lg border border-white/12 bg-[#09090c] px-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-white/30"
+                  />
+                  <Button
+                    size="sm"
+                    variant="glass"
+                    disabled={savingNote || !resultNote.trim() || noteSaved}
+                    onClick={() => void saveResultNote()}
+                  >
+                    {noteSaved ? 'Note saved' : savingNote ? 'Saving…' : 'Save note'}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {saveNote ? (
             <p className="flex items-center gap-1.5 text-xs text-positive">
               <CheckCircle2 className="size-3.5" aria-hidden="true" />
@@ -375,11 +481,16 @@ export function FocusSprintCard({
             {summary.recent.map((sprint) => (
               <li
                 key={sprint.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#09090c] px-3 py-2"
+                className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#09090c] px-3 py-2"
               >
-                <span className="min-w-0 flex items-center gap-2">
-                  <CheckCircle2 className="size-3.5 shrink-0 text-positive" aria-hidden="true" />
-                  <span className="truncate text-xs text-zinc-200">{sprint.goal}</span>
+                <span className="min-w-0 flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-positive" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs text-zinc-200">{sprint.goal}</span>
+                    {sprint.resultNote ? (
+                      <span className="mt-0.5 block truncate text-[11px] text-zinc-500">{sprint.resultNote}</span>
+                    ) : null}
+                  </span>
                 </span>
                 <span className="nums shrink-0 font-mono text-[10px] text-zinc-500">{sprint.durationMinutes}m</span>
               </li>

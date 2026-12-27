@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { focusSprints, type FocusSprintRow } from '@/lib/db/schema'
 
@@ -10,11 +10,11 @@ export async function ensureFocusSchema(): Promise<void> {
     focusSchemaReady = (async () => {
       try {
         await db.execute(
-          sql`SELECT "id", "user_id", "goal", "duration_minutes", "task_id", "completed_at" FROM "focus_sprints" LIMIT 0`,
+          sql`SELECT "id", "user_id", "goal", "duration_minutes", "task_id", "mission_id", "result_note", "completed_at" FROM "focus_sprints" LIMIT 0`,
         )
         return
       } catch {
-        // Fall through to idempotent table creation.
+        // Fall through to idempotent table/column creation.
       }
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS "focus_sprints" (
@@ -23,9 +23,13 @@ export async function ensureFocusSchema(): Promise<void> {
           "goal" text NOT NULL,
           "duration_minutes" integer NOT NULL,
           "task_id" text,
+          "mission_id" text,
+          "result_note" text,
           "completed_at" timestamp with time zone DEFAULT now() NOT NULL
         )
       `)
+      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "mission_id" text`)
+      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "result_note" text`)
       await db.execute(
         sql`CREATE INDEX IF NOT EXISTS "focus_sprints_user_completed_idx" ON "focus_sprints" ("user_id", "completed_at" DESC)`,
       )
@@ -42,6 +46,8 @@ export interface FocusSprintDTO {
   goal: string
   durationMinutes: number
   taskId: string | null
+  missionId: string | null
+  resultNote: string | null
   completedAt: string
 }
 
@@ -65,6 +71,8 @@ function rowToSprint(row: FocusSprintRow): FocusSprintDTO {
     goal: row.goal,
     durationMinutes: row.durationMinutes,
     taskId: row.taskId ?? null,
+    missionId: row.missionId ?? null,
+    resultNote: row.resultNote ?? null,
     completedAt: toIso(row.completedAt),
   }
 }
@@ -131,12 +139,16 @@ export async function recordFocusSprint(input: {
   goal: string
   durationMinutes: number
   taskId?: string | null
-}): Promise<FocusSummary> {
+  missionId?: string | null
+  resultNote?: string | null
+}): Promise<{ sprintId: string; summary: FocusSummary }> {
   await ensureFocusSchema()
   const id = `foc_${randomUUID().replace(/-/g, '').slice(0, 16)}`
   const goal = input.goal.replace(/\s+/g, ' ').trim().slice(0, 180) || 'Focus sprint'
   const durationMinutes = Math.max(1, Math.min(180, Math.round(input.durationMinutes)))
   const taskId = input.taskId && input.taskId.trim() ? input.taskId.trim().slice(0, 80) : null
+  const missionId = input.missionId && input.missionId.trim() ? input.missionId.trim().slice(0, 80) : null
+  const resultNote = input.resultNote && input.resultNote.trim() ? input.resultNote.trim().slice(0, 300) : null
 
   await db.insert(focusSprints).values({
     id,
@@ -144,8 +156,26 @@ export async function recordFocusSprint(input: {
     goal,
     durationMinutes,
     taskId,
+    missionId,
+    resultNote,
     completedAt: new Date().toISOString(),
   })
+
+  const summary = await getFocusSummary(input.userId)
+  return { sprintId: id, summary }
+}
+
+export async function updateFocusSprintNote(input: {
+  userId: string
+  sprintId: string
+  resultNote: string
+}): Promise<FocusSummary> {
+  await ensureFocusSchema()
+  const note = input.resultNote.replace(/\s+/g, ' ').trim().slice(0, 300)
+  await db
+    .update(focusSprints)
+    .set({ resultNote: note || null })
+    .where(and(eq(focusSprints.id, input.sprintId), eq(focusSprints.userId, input.userId)))
 
   return getFocusSummary(input.userId)
 }

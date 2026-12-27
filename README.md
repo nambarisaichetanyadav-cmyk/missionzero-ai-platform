@@ -1,10 +1,13 @@
 # MissionZero
 
-> **Don't just plan your day. Get it done.**
-> A private, multi-user autonomous AI operating system powered by **Sarvam AI**, **Google Gemini**, and **Tavily Live Web**, built on **Next.js 16**, **Clerk Auth**, and **Neon PostgreSQL (Drizzle ORM)**.
+> **From Intention to Execution.**
+> A private, multi-user multilingual AI task-execution & anti-procrastination workspace powered by **Sarvam AI**, **Google Gemini**, and **Tavily Live Web**, built on **Next.js 16**, **Clerk Auth**, and **Neon PostgreSQL (Drizzle ORM)**.
 
 - **Live App:** https://missionzero-platform-build.vercel.app
-- **MissionZero Chat:** https://missionzero-platform-build.vercel.app/chat
+- **AI Assistant:** https://missionzero-platform-build.vercel.app/chat
+- **Create Documents:** https://missionzero-platform-build.vercel.app/documents
+- **Create Presentations:** https://missionzero-platform-build.vercel.app/presentations
+- **Focus Mode:** https://missionzero-platform-build.vercel.app/focus
 - **AI Workspace:** https://missionzero-platform-build.vercel.app/workspace
 
 ---
@@ -21,7 +24,8 @@ Most hackathon submissions are single-turn chat wrappers. **MissionZero** is a c
 - **2026 Animated Document Engine (Full Indic Support):**
   - **PPTX** — 4 auto-matched 2026 themes (`Carbon`, `Obsidian`, `Emerald`, `Editorial`), 6 modern layouts (`Hero Cover`, `Bento Grid`, `Timeline`, `Asymmetric Split`, `Two-Column`, `Closing Summary`), native OOXML slide transitions (`Fade`, `Push`, `Wipe`, `Cover`), staggered auto-playing entrance animations, and `Nirmala UI` Indic typography.
   - **DOCX** — Complex-script OOXML (`w:cs`, `w:szCs`, `w:bCs`) with `Nirmala UI` across Telugu, Hindi, Marathi, Tamil, Bengali, Kannada, Malayalam, Gujarati, Punjabi, and Odia (zero tofu boxes).
-  - **PDF** — Dominant-script detection with bundled Indic TTFs (`Hind`, `Hind Guntur`, `Hind Madurai`, `Hind Siliguri`) and tuned line height for vowel diacritics.
+  - **PDF** — Dominant-script detection with bundled Indic TTFs across 9 scripts (`Hind`, `Hind Guntur`, `Hind Madurai`, `Hind Siliguri`, plus Google `Noto Sans` for Kannada, Malayalam, Gujarati, Gurmukhi/Punjabi, and Odia) with automatic `Helvetica` Latin fallback and tuned line height for vowel diacritics.
+- **Anti-Procrastination Execution Flow:** Dedicated **Focus Mode** (`5m`, `25m`, `50m`) linked to Missions and Tasks with persistent Neon sprint history, streaks, optional result notes, and post-sprint break suggestions (never auto-completing tasks). One-click execution actions on **AI Assistant** replies (`Execute as Mission`, `Add to My Missions`, `Create Document`, `Create Presentation`, `Start Step`). Persistent human-in-the-loop **Approval Centre** (`/approvals`).
 - **Private Multi-User Security:** Every mission, task, chat thread, message, and generated file is scoped by Clerk `user_id` in Neon PostgreSQL. File downloads enforce owner checks with `Cache-Control: private, no-store`. All API keys stay strictly server-side.
 - **Linear / Vercel Carbon UI + Custom GLSL 3D:** Matte `#09090B` Carbon interface with emerald/cyan accents, a custom GLSL Fresnel **Intelligence Core**, and an interactive **3D Live Agent Network**.
 
