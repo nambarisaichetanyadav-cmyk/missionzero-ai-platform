@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { memo } from 'react'
-import { Layers } from 'lucide-react'
+import { Layers, Target } from 'lucide-react'
 import { AgentGlyph } from '@/components/shared/brand'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -88,12 +89,26 @@ export const TaskCard = memo(function TaskCard({
           <AgentGlyph agentId={task.agentId} size="sm" />
           <span className="truncate">{agentMap[task.agentId].shortName}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-muted-foreground">
-          <Layers aria-hidden="true" className="size-3" />
-          <span className="nums">
-            {doneSubtasks}/{task.subtasks.length}
+        <div className="flex shrink-0 items-center gap-2">
+          {task.status === 'pending' || task.status === 'failed' ? (
+            <Link
+              href={`/focus?goal=${encodeURIComponent(task.title)}&taskId=${encodeURIComponent(task.id)}`}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="inline-flex items-center gap-1 rounded-md border border-positive/30 bg-positive/10 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.06em] text-positive uppercase transition-colors hover:bg-positive/20"
+              aria-label={`Rescue task in Focus Mode: ${task.title}`}
+            >
+              <Target aria-hidden="true" className="size-2.5" />
+              Rescue
+            </Link>
+          ) : null}
+          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-muted-foreground">
+            <Layers aria-hidden="true" className="size-3" />
+            <span className="nums">
+              {doneSubtasks}/{task.subtasks.length}
+            </span>
           </span>
-        </span>
+        </div>
       </div>
     </article>
   )

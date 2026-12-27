@@ -119,14 +119,14 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
                   <span className="absolute inline-flex size-full animate-ping-soft rounded-full bg-positive" />
                   <span className="relative inline-flex size-1.5 rounded-full bg-positive" />
                 </span>
-                <Eyebrow className="text-zinc-300">Command deck · {todayLabel}</Eyebrow>
+                <Eyebrow className="text-zinc-300">Stop procrastinating · {todayLabel}</Eyebrow>
               </span>
               <h1 className="text-[2rem] font-semibold tracking-[-0.04em] text-white text-balance sm:text-[2.85rem] sm:leading-[1.04]">
                 Welcome back, {displayFirstName}.
               </h1>
               <p className="max-w-xl text-sm leading-relaxed text-zinc-400 text-pretty">
-                Give MissionZero an instruction and specialized agents plan, research, create, and verify a finished
-                deliverable.
+                Stop procrastinating and kill blank-page paralysis. Speak the task you&apos;ve been avoiding, launch a
+                5-minute focus sprint, or let MissionZero&apos;s agents plan, research, and draft the finished deliverable.
               </p>
             </div>
             <CommandComposer

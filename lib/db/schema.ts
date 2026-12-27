@@ -152,9 +152,25 @@ export const chatMessages = pgTable(
   ],
 )
 
+export const focusSprints = pgTable(
+  'focus_sprints',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    goal: text('goal').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    taskId: text('task_id'),
+    completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+  },
+  (table) => [index('focus_sprints_user_completed_idx').on(table.userId, table.completedAt)],
+)
+
 export type UserRow = typeof users.$inferSelect
 export type MissionRunRow = typeof missionRuns.$inferSelect
 export type MissionFileRow = typeof missionFiles.$inferSelect
 export type TaskRow = typeof tasks.$inferSelect
 export type ChatThreadRow = typeof chatThreads.$inferSelect
 export type ChatMessageRow = typeof chatMessages.$inferSelect
+export type FocusSprintRow = typeof focusSprints.$inferSelect

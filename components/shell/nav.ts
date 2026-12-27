@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, FolderClosed, History, LayoutDashboard, LineChart, MessageSquareText, MessagesSquare, ShieldCheck, SquareKanban, Workflow } from 'lucide-react'
+import { Bot, FolderClosed, History, LayoutDashboard, LineChart, MessageSquareText, MessagesSquare, ShieldCheck, SquareKanban, Target, Workflow } from 'lucide-react'
 
 export interface NavItem {
   href: string
@@ -13,6 +13,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: 'Command',
     items: [
       { href: '/', label: 'Dashboard', icon: LayoutDashboard, hint: 'Today at a glance' },
+      { href: '/focus', label: 'Focus Mode', icon: Target, hint: 'Stop procrastinating' },
       { href: '/chat', label: 'MissionZero Chat', icon: MessageSquareText, hint: 'Sarvam · Gemini · Duet' },
       { href: '/workspace', label: 'AI Workspace', icon: MessagesSquare, hint: 'Command and live execution' },
       { href: '/history', label: 'Execution History', icon: History, hint: 'Saved runs, statuses and results' },

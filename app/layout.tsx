@@ -18,16 +18,16 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "MissionZero — Don't just plan your day. Get it done.",
+    default: 'MissionZero — Stop procrastinating. Get it done.',
     template: '%s · MissionZero',
   },
   description:
-    'MissionZero is an autonomous AI productivity operating system. Give an instruction by text or voice, and specialised agents plan, research, create and verify a finished deliverable.',
+    'MissionZero is an AI anti-procrastination and autonomous execution OS powered by Sarvam AI and Google Gemini. Break down avoided tasks, run Neon-synced focus sprints, and generate finished PDF, DOCX, and animated PPTX deliverables.',
   applicationName: 'MissionZero',
-  keywords: ['AI agents', 'Sarvam AI', 'autonomous workflows', 'multilingual AI', 'task execution'],
+  keywords: ['stop procrastinating', 'AI agents', 'Sarvam AI', 'focus sprint', 'multilingual AI', 'productivity'],
   openGraph: {
-    title: 'MissionZero — Autonomous AI execution workspace',
-    description: "Don't just plan your day. Get it done.",
+    title: 'MissionZero — Stop procrastinating. Get it done.',
+    description: 'Break down avoided tasks, run focus sprints, and ship verified deliverables with Sarvam AI.',
     type: 'website',
   },
   icons: {
