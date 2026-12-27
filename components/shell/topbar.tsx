@@ -46,23 +46,24 @@ export function Topbar({
   return (
     <header className="glass-chrome sticky top-0 z-30">
       <div className="mx-auto flex h-14 w-full max-w-[1480px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Open navigation" onClick={onOpenNav}>
             <Menu />
           </Button>
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-            <span className="hidden font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase sm:inline">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+            <span className="hidden font-mono text-[10px] tracking-[0.2em] text-muted-foreground/85 uppercase sm:inline">
               MissionZero
             </span>
-            <ChevronRight aria-hidden="true" className="hidden size-3 text-muted-foreground/70 sm:inline" />
-            <span className="truncate text-sm font-medium">{current.label}</span>
+            <ChevronRight aria-hidden="true" className="hidden size-3 text-muted-foreground/60 sm:inline" />
+            <span className="truncate text-sm font-medium text-foreground">{current.label}</span>
+            <span className="hidden text-xs text-muted-foreground/75 xl:inline">· {current.hint}</span>
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <Link
             href="/collaboration"
-            className="hidden h-8 shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-3 text-xs whitespace-nowrap text-muted-foreground backdrop-blur-md transition-colors hover:border-accent/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
+            className="hidden h-8 shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs whitespace-nowrap text-muted-foreground backdrop-blur-md transition-all hover:border-accent/40 hover:bg-white/[0.065] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
             title={error ? 'Live refresh failed — showing the status reported by the server.' : status.note}
           >
             <span className="relative flex size-1.5" aria-hidden="true">
@@ -77,7 +78,10 @@ export function Topbar({
             <Plus />
             <span>New mission</span>
           </Link>
-          <UserButton />
+          <span aria-hidden="true" className="hidden h-5 w-px bg-white/10 sm:inline-block" />
+          <div className="flex items-center rounded-full ring-1 ring-white/12 transition-shadow hover:ring-accent/40">
+            <UserButton />
+          </div>
         </div>
       </div>
     </header>

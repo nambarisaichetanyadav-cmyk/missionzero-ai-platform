@@ -13,7 +13,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: 'Command',
     items: [
       { href: '/', label: 'Dashboard', icon: LayoutDashboard, hint: 'Today at a glance' },
-      { href: '/chat', label: 'MissionZero Chat', icon: MessageSquareText, hint: 'Chat with Sarvam AI' },
+      { href: '/chat', label: 'MissionZero Chat', icon: MessageSquareText, hint: 'Sarvam · Gemini · Duet' },
       { href: '/workspace', label: 'AI Workspace', icon: MessagesSquare, hint: 'Command and live execution' },
       { href: '/history', label: 'Execution History', icon: History, hint: 'Saved runs, statuses and results' },
     ],

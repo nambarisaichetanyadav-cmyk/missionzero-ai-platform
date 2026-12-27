@@ -37,10 +37,21 @@ function CollaboratorTile({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col rounded-xl border bg-background/35 p-3.5 sm:p-4',
-        configured ? 'border-border' : 'border-dashed border-border',
+        'relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-background/45 p-3.5 transition-colors sm:p-4',
+        configured
+          ? tone === 'accent'
+            ? 'border-white/10 hover:border-accent/35'
+            : 'border-white/10 hover:border-primary/35'
+          : 'border-dashed border-border',
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-4 top-0 h-px bg-linear-to-r from-transparent to-transparent',
+          configured ? (tone === 'accent' ? 'via-accent/55' : 'via-primary/55') : 'via-white/10',
+        )}
+      />
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           <span

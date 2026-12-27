@@ -99,31 +99,35 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
 
   return (
     <div className="space-y-5">
-      {/* Command deck: intelligent prompt + live 3D core */}
-      <section className="glass relative overflow-hidden rounded-3xl animate-rise">
+      {/* Command deck: obsidian hero prompt + framed 3D intelligence core */}
+      <section className="glass relative overflow-hidden rounded-3xl before:pointer-events-none before:absolute before:inset-x-10 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-accent/45 before:to-transparent animate-rise">
         <div
           aria-hidden="true"
-          className="hud-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(110%_100%_at_0%_0%,black,transparent_68%)]"
+          className="hud-grid pointer-events-none absolute inset-0 opacity-65 [mask-image:radial-gradient(110%_100%_at_0%_0%,black,transparent_68%)]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-[radial-gradient(circle,var(--primary),transparent_68%)] opacity-20 blur-3xl"
+          className="pointer-events-none absolute -top-36 -left-24 size-[26rem] rounded-full bg-[radial-gradient(circle,var(--primary),transparent_68%)] opacity-22 blur-3xl"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -bottom-32 size-[24rem] rounded-full bg-[radial-gradient(circle,var(--accent),transparent_70%)] opacity-12 blur-3xl"
         />
 
         <div className="relative grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-8 lg:p-9">
           <div className="min-w-0 space-y-6">
             <div className="space-y-3.5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-3 py-1 backdrop-blur-md">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/11 bg-white/[0.04] px-3 py-1 shadow-[inset_0_1px_0_0_oklch(1_0_0/10%)] backdrop-blur-md">
                 <span className="relative flex size-1.5" aria-hidden="true">
                   <span className="absolute inline-flex size-full animate-ping-soft rounded-full bg-accent" />
                   <span className="relative inline-flex size-1.5 rounded-full bg-accent" />
                 </span>
-                <Eyebrow className="text-foreground/80">Mission control · {todayLabel}</Eyebrow>
+                <Eyebrow className="text-foreground/85">Mission control · {todayLabel}</Eyebrow>
               </span>
-              <h1 className="text-fade text-4xl font-medium tracking-tight text-balance sm:text-[3.35rem] sm:leading-[1.03]">
+              <h1 className="text-fade text-[2.15rem] font-medium tracking-[-0.03em] text-balance sm:text-[3.25rem] sm:leading-[1.03]">
                 Welcome back, {displayFirstName}.
               </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty sm:text-base">
+              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty sm:text-[0.98rem]">
                 Don&apos;t just plan your day. Give MissionZero an instruction and its agents plan, research, create and
                 verify a finished deliverable.
               </p>
@@ -140,22 +144,22 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
             />
           </div>
 
-          <div className="glass-inset relative min-h-[300px] overflow-hidden rounded-2xl sm:min-h-[340px]">
+          <div className="glass-inset hud-corners relative min-h-[300px] overflow-hidden rounded-2xl sm:min-h-[348px]">
             <IntelligenceCore active={coreActive} className="absolute inset-0" />
 
             <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 sm:p-5">
               <div className="min-w-0">
-                <Eyebrow className="block">Intelligence core</Eyebrow>
+                <Eyebrow className="block text-accent/85">Intelligence core</Eyebrow>
                 <p className="mt-1 text-sm leading-snug font-medium text-balance">
                   {coreActive ? 'Orchestrating a live mission' : 'Standing by for your next instruction'}
                 </p>
               </div>
-              <Badge tone={coreActive ? 'accent' : 'neutral'} dot pulse={coreActive} className="shrink-0">
+              <Badge tone={coreActive ? 'accent' : 'positive'} dot pulse={coreActive} className="shrink-0">
                 {coreActive ? 'Active' : 'Online'}
               </Badge>
             </div>
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-3 gap-3 border-t border-white/[0.06] bg-background/45 p-4 backdrop-blur-md sm:p-5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-3 gap-3 border-t border-white/[0.07] bg-background/55 p-4 backdrop-blur-lg sm:p-5">
               <CoreReadout label="Active agents" value={`${activeAgents}/${onlineAgents}`} />
               <CoreReadout label="In flight" value={String(executing)} />
               <CoreReadout label="Documents" value={String(files.length)} />
@@ -255,7 +259,7 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
             action={
               <Link href="/chat" className={cn(buttonVariants({ variant: 'glass', size: 'sm' }))}>
                 <MessageSquareText />
-                Ask Sarvam AI
+                Open Chat
               </Link>
             }
           />

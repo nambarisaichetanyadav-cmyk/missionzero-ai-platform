@@ -54,23 +54,26 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           signUpFallbackRedirectUrl="/"
           appearance={{
             variables: {
-              colorPrimary: '#7c6cf0',
-              colorBackground: '#0c0f1a',
-              colorInput: '#131727',
-              colorInputForeground: '#f4f6fb',
-              colorForeground: '#f4f6fb',
-              colorMutedForeground: '#9aa4ba',
-              colorNeutral: '#f4f6fb',
-              borderRadius: '0.875rem',
+              colorPrimary: '#7f6df2',
+              colorBackground: '#0b0e18',
+              colorInput: '#111626',
+              colorInputForeground: '#f6f8fd',
+              colorForeground: '#f6f8fd',
+              colorMutedForeground: '#a6b1c8',
+              colorNeutral: '#f6f8fd',
+              borderRadius: '0.9rem',
             },
             elements: {
-              card: 'border border-white/10 bg-[#0c0f1a]/95 shadow-2xl backdrop-blur-xl',
-              headerTitle: 'text-[#f4f6fb]',
-              headerSubtitle: 'text-[#9aa4ba]',
-              socialButtonsBlockButton: 'border-white/10 bg-white/[0.04] text-[#f4f6fb] hover:bg-white/[0.08]',
-              formFieldInput: 'border-white/10 bg-[#131727] text-[#f4f6fb]',
-              footerActionLink: 'text-[#6ee7f2] hover:text-[#9ef0f7]',
-              userButtonPopoverCard: 'border border-white/10 bg-[#0c0f1a] text-[#f4f6fb]',
+              card: 'border border-white/10 bg-[#0b0e18]/92 shadow-[0_32px_90px_-30px_rgba(0,0,0,0.95)] backdrop-blur-2xl',
+              headerTitle: 'text-[#f6f8fd] tracking-tight font-medium',
+              headerSubtitle: 'text-[#a6b1c8]',
+              socialButtonsBlockButton:
+                'border border-white/10 bg-white/[0.04] text-[#f6f8fd] hover:border-[#6ee7f2]/35 hover:bg-white/[0.08] transition-colors',
+              formFieldInput:
+                'border border-white/10 bg-[#111626] text-[#f6f8fd] focus:border-[#6ee7f2]/50 focus:ring-2 focus:ring-[#6ee7f2]/20',
+              footerActionLink: 'text-[#6ee7f2] hover:text-[#a2f3fa]',
+              userButtonPopoverCard: 'border border-white/10 bg-[#0b0e18]/96 text-[#f6f8fd] shadow-2xl backdrop-blur-xl',
+              avatarBox: 'ring-1 ring-white/15',
             },
           }}
         >

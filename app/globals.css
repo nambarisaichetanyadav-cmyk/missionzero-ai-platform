@@ -165,45 +165,45 @@
 .dark {
   color-scheme: dark;
 
-  /* Midnight navy base with electric cyan + violet lighting */
-  --background: oklch(0.105 0.015 266);
-  --foreground: oklch(0.965 0.005 260);
-  --card: oklch(0.152 0.018 266);
-  --card-foreground: oklch(0.965 0.005 260);
-  --elevated: oklch(0.205 0.021 268);
-  --popover: oklch(0.17 0.019 266);
-  --popover-foreground: oklch(0.965 0.005 260);
-  --primary: oklch(0.635 0.215 288);
-  --primary-foreground: oklch(0.985 0.004 260);
-  --secondary: oklch(0.22 0.021 268);
-  --secondary-foreground: oklch(0.965 0.005 260);
-  --muted: oklch(0.2 0.019 268);
-  --muted-foreground: oklch(0.725 0.017 258);
-  --accent: oklch(0.845 0.138 205);
-  --accent-foreground: oklch(0.16 0.022 240);
-  --positive: oklch(0.81 0.14 172);
-  --warning: oklch(0.83 0.135 82);
-  --destructive: oklch(0.67 0.2 18);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.8 0.13 208 / 65%);
+  /* Deep obsidian midnight base with crisp electric cyan + royal violet optics */
+  --background: oklch(0.088 0.014 268);
+  --foreground: oklch(0.972 0.005 260);
+  --card: oklch(0.132 0.017 268);
+  --card-foreground: oklch(0.972 0.005 260);
+  --elevated: oklch(0.188 0.02 270);
+  --popover: oklch(0.148 0.018 268);
+  --popover-foreground: oklch(0.972 0.005 260);
+  --primary: oklch(0.648 0.218 286);
+  --primary-foreground: oklch(0.99 0.003 260);
+  --secondary: oklch(0.2 0.02 270);
+  --secondary-foreground: oklch(0.972 0.005 260);
+  --muted: oklch(0.182 0.018 270);
+  --muted-foreground: oklch(0.768 0.016 258);
+  --accent: oklch(0.848 0.142 204);
+  --accent-foreground: oklch(0.14 0.022 240);
+  --positive: oklch(0.822 0.145 168);
+  --warning: oklch(0.842 0.138 80);
+  --destructive: oklch(0.68 0.205 18);
+  --border: oklch(1 0 0 / 8.5%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.82 0.135 206 / 70%);
 
-  --chart-1: oklch(0.845 0.138 205);
-  --chart-2: oklch(0.635 0.215 288);
-  --chart-3: oklch(0.81 0.14 172);
-  --chart-4: oklch(0.83 0.135 82);
-  --chart-5: oklch(0.67 0.2 18);
+  --chart-1: oklch(0.848 0.142 204);
+  --chart-2: oklch(0.668 0.212 286);
+  --chart-3: oklch(0.822 0.145 168);
+  --chart-4: oklch(0.842 0.138 80);
+  --chart-5: oklch(0.68 0.205 18);
 
-  --radius: 0.9rem;
+  --radius: 0.95rem;
 
-  --sidebar: oklch(0.128 0.017 266);
-  --sidebar-foreground: oklch(0.965 0.005 260);
-  --sidebar-primary: oklch(0.635 0.215 288);
-  --sidebar-primary-foreground: oklch(0.985 0.004 260);
-  --sidebar-accent: oklch(0.205 0.02 268);
-  --sidebar-accent-foreground: oklch(0.965 0.005 260);
-  --sidebar-border: oklch(1 0 0 / 7%);
-  --sidebar-ring: oklch(0.8 0.13 208 / 65%);
+  --sidebar: oklch(0.106 0.016 268);
+  --sidebar-foreground: oklch(0.972 0.005 260);
+  --sidebar-primary: oklch(0.648 0.218 286);
+  --sidebar-primary-foreground: oklch(0.99 0.003 260);
+  --sidebar-accent: oklch(0.19 0.02 270);
+  --sidebar-accent-foreground: oklch(0.972 0.005 260);
+  --sidebar-border: oklch(1 0 0 / 7.5%);
+  --sidebar-ring: oklch(0.82 0.135 206 / 70%);
 }
 
 @layer base {
@@ -214,15 +214,36 @@
   html {
     @apply bg-background;
     scrollbar-color: oklch(1 0 0 / 14%) transparent;
+    scrollbar-width: thin;
   }
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
     background-image:
-      radial-gradient(1200px 700px at 82% -12%, oklch(0.52 0.15 225 / 20%), transparent 62%),
-      radial-gradient(1000px 640px at 4% -4%, oklch(0.5 0.21 286 / 22%), transparent 60%),
-      radial-gradient(1100px 760px at 58% 118%, oklch(0.44 0.14 240 / 14%), transparent 70%);
+      radial-gradient(1280px 760px at 86% -14%, oklch(0.56 0.16 220 / 18%), transparent 60%),
+      radial-gradient(1080px 680px at 2% -8%, oklch(0.52 0.22 286 / 22%), transparent 58%),
+      radial-gradient(960px 620px at 52% 114%, oklch(0.46 0.15 245 / 14%), transparent 68%),
+      radial-gradient(720px 420px at 18% 58%, oklch(0.48 0.12 204 / 6%), transparent 72%);
     background-attachment: fixed;
+  }
+
+  /* Sleek thin scrollbars across Chromium/WebKit */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: oklch(1 0 0 / 12%);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: oklch(1 0 0 / 22%);
   }
 
   ::selection {
@@ -247,45 +268,71 @@
   }
 }
 
-/* Frosted glass surface: layered gradient, faint inner light and deep drop shadow */
+/* Frosted obsidian glass surface: layered sheen, crisp specular rim and deep ambient shadow */
 @utility glass {
-  border: 1px solid oklch(1 0 0 / 8%);
+  border: 1px solid oklch(1 0 0 / 8.5%);
   background:
-    linear-gradient(155deg, oklch(1 0 0 / 6%) 0%, oklch(1 0 0 / 2%) 38%, oklch(0.56 0.16 255 / 5%) 100%);
+    linear-gradient(162deg, oklch(1 0 0 / 5.5%) 0%, oklch(0.15 0.017 268 / 72%) 42%, oklch(0.12 0.016 266 / 84%) 100%);
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 9%),
-    inset 0 -1px 0 0 oklch(0 0 0 / 34%),
-    0 34px 90px -48px oklch(0 0 0 / 92%);
-  backdrop-filter: blur(24px) saturate(135%);
+    inset 0 1px 0 0 oklch(1 0 0 / 10%),
+    inset 0 -1px 0 0 oklch(0 0 0 / 42%),
+    0 32px 84px -44px oklch(0 0 0 / 95%);
+  backdrop-filter: blur(26px) saturate(145%);
 }
 
-/* Lighter glass for cards nested inside a glass panel */
+/* Lighter recessed glass for nested cards, composers and readouts */
 @utility glass-inset {
-  border: 1px solid oklch(1 0 0 / 7%);
-  background: linear-gradient(160deg, oklch(1 0 0 / 4.5%) 0%, oklch(0.14 0.016 266 / 45%) 100%);
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 6%);
+  border: 1px solid oklch(1 0 0 / 7.5%);
+  background: linear-gradient(165deg, oklch(1 0 0 / 4%) 0%, oklch(0.105 0.015 268 / 62%) 100%);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 6.5%),
+    inset 0 0 0 1px oklch(0 0 0 / 18%);
 }
 
 @utility glass-chrome {
-  border-bottom: 1px solid oklch(1 0 0 / 7%);
-  background: oklch(0.11 0.015 266 / 68%);
-  backdrop-filter: blur(24px) saturate(140%);
+  border-bottom: 1px solid oklch(1 0 0 / 7.5%);
+  background: oklch(0.095 0.015 268 / 76%);
+  box-shadow: 0 10px 30px -24px oklch(0 0 0 / 90%);
+  backdrop-filter: blur(26px) saturate(150%);
 }
 
+/* Delicate architectural corner hairline marks for flagship HUD frames */
+@utility hud-corners {
+  background-image:
+    linear-gradient(to right, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
+    linear-gradient(to left, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
+    linear-gradient(to right, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
+    linear-gradient(to top, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
+    linear-gradient(to left, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
+    linear-gradient(to top, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px);
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-size: 16px 1px, 1px 16px, 16px 1px, 1px 16px, 16px 1px, 1px 16px, 16px 1px, 1px 16px;
+}
+
+/* Subtle dot/grid background for command surfaces */
 @utility hud-grid {
   background-image:
-    linear-gradient(to right, oklch(1 0 0 / 3.5%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(1 0 0 / 3.5%) 1px, transparent 1px);
-  background-size: 46px 46px;
+    linear-gradient(to right, oklch(1 0 0 / 3.2%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 3.2%) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Tactile fine grain texture layered subtly behind chrome */
+@utility grain-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  opacity: 0.032;
 }
 
 @utility hairline {
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 7%);
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 8%);
 }
 
 @utility text-fade {
   /* Keep this as background-image: a shorthand would reset background-clip to border-box */
-  background-image: linear-gradient(180deg, var(--foreground) 22%, oklch(0.76 0.04 240) 118%);
+  background-image: linear-gradient(180deg, oklch(0.99 0.003 260) 18%, oklch(0.8 0.035 236) 118%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

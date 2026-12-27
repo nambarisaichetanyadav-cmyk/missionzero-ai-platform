@@ -1,7 +1,15 @@
 import { cn } from '@/lib/utils'
 
 export function Panel({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div className={cn('glass relative rounded-2xl text-card-foreground', className)} {...props} />
+  return (
+    <div
+      className={cn(
+        'glass relative rounded-2xl text-card-foreground before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-white/14 before:to-transparent',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
 export function Eyebrow({ className, ...props }: React.ComponentProps<'span'>) {
@@ -31,8 +39,8 @@ export function PanelHeading({
       <div className="min-w-0 space-y-1.5">
         {eyebrow ? (
           <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="h-1 w-4 rounded-full bg-linear-to-r from-accent to-primary" />
-            <Eyebrow>{eyebrow}</Eyebrow>
+            <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-linear-to-r from-accent to-primary/80" />
+            <Eyebrow className="text-muted-foreground/90">{eyebrow}</Eyebrow>
           </span>
         ) : null}
         <h2 className="text-base font-medium tracking-tight text-balance sm:text-lg">{title}</h2>

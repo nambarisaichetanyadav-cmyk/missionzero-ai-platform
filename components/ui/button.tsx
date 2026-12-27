@@ -7,9 +7,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'border-primary/70 bg-primary text-primary-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/26%),0_14px_36px_-14px_oklch(0.635_0.215_288/95%),0_0_0_1px_oklch(0.635_0.215_288/30%)] before:pointer-events-none before:absolute before:inset-0 before:-translate-x-full before:bg-linear-to-r before:from-transparent before:via-white/25 before:to-transparent before:transition-transform before:duration-700 hover:not-disabled:before:translate-x-full hover:not-disabled:brightness-110',
+          'border-primary/75 bg-linear-to-b from-primary via-primary to-primary/90 text-primary-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/30%),0_12px_32px_-12px_oklch(0.648_0.218_286/90%),0_0_0_1px_oklch(0.648_0.218_286/28%)] before:pointer-events-none before:absolute before:inset-0 before:-translate-x-full before:bg-linear-to-r before:from-transparent before:via-white/25 before:to-transparent before:transition-transform before:duration-700 hover:not-disabled:before:translate-x-full hover:not-disabled:brightness-110',
         glass:
-          'border-white/10 bg-white/[0.045] text-foreground backdrop-blur-md hover:border-accent/35 hover:bg-white/[0.08] hover:shadow-[0_0_28px_-12px_oklch(0.845_0.138_205/60%)]',
+          'border-white/11 bg-white/[0.045] text-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/8%)] backdrop-blur-md hover:border-accent/40 hover:bg-white/[0.085] hover:shadow-[inset_0_1px_0_0_oklch(1_0_0/12%),0_0_28px_-12px_oklch(0.848_0.142_204/65%)]',
         ghost: 'border-transparent text-muted-foreground hover:bg-elevated/70 hover:text-foreground',
         danger: 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20',
         positive: 'border-positive/30 bg-positive/10 text-positive hover:bg-positive/20',

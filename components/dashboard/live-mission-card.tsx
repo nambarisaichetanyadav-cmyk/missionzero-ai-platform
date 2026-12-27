@@ -103,7 +103,7 @@ export function LiveMissionCard() {
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Your workspace starts clean. Launch a multi-agent mission in AI Workspace or ask a quick question in
-            MissionZero Chat powered by Sarvam AI.
+            MissionZero Chat with Sarvam AI, Gemini, or Duet mode.
           </p>
         </div>
         <div className="relative flex flex-wrap items-center gap-2">

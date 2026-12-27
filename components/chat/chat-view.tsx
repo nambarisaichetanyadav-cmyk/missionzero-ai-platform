@@ -20,6 +20,8 @@ import {
   Square,
   Trash2,
   Volume2,
+  ArrowUpRight,
+  Workflow,
 } from 'lucide-react'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
 import { BrandMark } from '@/components/shared/brand'
@@ -60,11 +62,11 @@ const PROVIDER_OPTIONS: { id: ProviderMode; label: string; hint: string }[] = [
   { id: 'duet', label: 'Duet', hint: 'Gemini drafts · Sarvam reviews & polishes' },
 ]
 
-const STARTER_PROMPTS = [
-  'Explain how microservices communicate with simple examples.',
-  'What is the latest GTA VI release date?',
-  'Create a 7-day study roadmap for mastering SQL and Postgres.',
-  'हिंदी में बताइए कि AI एजेंट्स रोज़मर्रा के काम कैसे आसान बनाते हैं।',
+const STARTER_CARDS: { tag: string; prompt: string }[] = [
+  { tag: 'Architecture', prompt: 'Explain how microservices communicate with simple examples.' },
+  { tag: 'Live web', prompt: 'What is the latest GTA VI release date?' },
+  { tag: 'Roadmap', prompt: 'Create a 7-day study roadmap for mastering SQL and Postgres.' },
+  { tag: 'हिन्दी · Voice', prompt: 'हिंदी में बताइए कि AI एजेंट्स रोज़मर्रा के काम कैसे आसान बनाते हैं।' },
 ]
 
 function CopyButton({ text }: { text: string }) {
@@ -82,7 +84,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:bg-white/[0.06] hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-transparent px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase transition-all hover:border-white/10 hover:bg-white/[0.06] hover:text-foreground"
       aria-label="Copy response"
     >
       {copied ? <Check className="size-3 text-positive" /> : <Copy className="size-3" />}
@@ -563,20 +565,31 @@ export function ChatView() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[272px_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[276px_minmax(0,1fr)]">
         {/* Conversation history sidebar */}
         <Panel
           className={cn(
-            'flex h-[calc(100svh-14.5rem)] min-h-[420px] flex-col p-3.5',
+            'flex h-[calc(100dvh-13.25rem)] min-h-[440px] flex-col p-3.5',
             sidebarOpen ? 'flex' : 'hidden lg:flex',
           )}
         >
-          <Button size="sm" className="w-full justify-center" onClick={startNewChat}>
+          <Button size="sm" className="h-9 w-full justify-center" onClick={startNewChat}>
             <MessageSquarePlus />
             New chat
           </Button>
 
-          <div className="mt-3 flex-1 overflow-y-auto pr-1">
+          <div className="mt-3.5 flex items-center justify-between px-1.5">
+            <span className="font-mono text-[9.5px] font-medium tracking-[0.18em] text-muted-foreground/80 uppercase">
+              Conversations
+            </span>
+            {threads.length > 0 ? (
+              <span className="nums rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-px font-mono text-[9px] text-muted-foreground">
+                {threads.length}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-2 flex-1 overflow-y-auto pr-1">
             {threadsError ? (
               <p className="rounded-xl border border-warning/25 bg-warning/8 p-3 text-xs leading-relaxed text-warning">
                 {threadsError.message}
@@ -587,9 +600,12 @@ export function ChatView() {
                 Loading chats…
               </p>
             ) : threads.length === 0 ? (
-              <p className="px-2 py-6 text-center text-xs leading-relaxed text-muted-foreground">
-                No conversations yet. Start a chat and it will be saved privately here.
-              </p>
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-white/10 px-3 py-8 text-center">
+                <MessageSquareText className="size-4 text-muted-foreground/70" aria-hidden="true" />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  No conversations yet. Start a chat and it will be saved privately here.
+                </p>
+              </div>
             ) : (
               <ul className="space-y-1">
                 {threads.map((thread) => {
@@ -598,12 +614,18 @@ export function ChatView() {
                     <li
                       key={thread.id}
                       className={cn(
-                        'group flex items-center gap-1 rounded-xl border px-2 py-1.5 transition-colors',
+                        'group relative flex items-center gap-1 rounded-xl border px-2.5 py-2 transition-all duration-200',
                         active
-                          ? 'border-accent/35 bg-accent/10 text-foreground'
-                          : 'border-transparent text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
+                          ? 'border-accent/35 bg-linear-to-r from-accent/12 via-white/[0.03] to-transparent text-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/8%)]'
+                          : 'border-transparent text-muted-foreground hover:border-white/[0.06] hover:bg-white/[0.035] hover:text-foreground',
                       )}
                     >
+                      {active ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1/2 left-0 h-5 w-[2.5px] -translate-y-1/2 rounded-full bg-accent shadow-[0_0_10px_0_var(--accent)]"
+                        />
+                      ) : null}
                       <button
                         type="button"
                         onMouseEnter={() => prefetchThread(thread.id)}
@@ -631,7 +653,7 @@ export function ChatView() {
                         onClick={() => void handleDelete(thread.id)}
                         disabled={deletingId === thread.id}
                         aria-label={`Delete chat ${thread.title}`}
-                        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                       >
                         {deletingId === thread.id ? (
                           <LoaderCircle className="size-3 animate-spin" />
@@ -648,13 +670,13 @@ export function ChatView() {
         </Panel>
 
         {/* Main ChatGPT-style conversation pane */}
-        <Panel className="flex h-[calc(100svh-14.5rem)] min-h-[520px] flex-col overflow-hidden">
+        <Panel className="flex h-[calc(100dvh-13.25rem)] min-h-[540px] flex-col overflow-hidden">
           {/* Top model switcher bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-background/35 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-background/45 px-4 py-2.5 backdrop-blur-md">
             <div
               role="radiogroup"
               aria-label="Choose AI model"
-              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] p-1 shadow-[inset_0_1px_0_0_oklch(0_0_0/25%)]"
             >
               {PROVIDER_OPTIONS.map((option) => {
                 const active = providerMode === option.id
@@ -667,46 +689,68 @@ export function ChatView() {
                     title={option.hint}
                     onClick={() => setProviderMode(option.id)}
                     className={cn(
-                      'cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-all',
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-200',
                       active
-                        ? 'bg-linear-to-r from-primary/80 to-accent/70 text-white shadow-[0_0_18px_-6px_var(--accent)]'
-                        : 'text-muted-foreground hover:text-foreground',
+                        ? 'bg-linear-to-r from-primary/90 to-accent/80 text-white shadow-[inset_0_1px_0_0_oklch(1_0_0/24%),0_0_20px_-6px_var(--accent)]'
+                        : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground',
                     )}
                   >
+                    {option.id === 'duet' ? (
+                      <Workflow className="size-3" aria-hidden="true" />
+                    ) : option.id === 'gemini' ? (
+                      <Sparkles className="size-3" aria-hidden="true" />
+                    ) : (
+                      <MessageSquareText className="size-3" aria-hidden="true" />
+                    )}
                     {option.label}
                   </button>
                 )
               })}
             </div>
-            <span className="hidden font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase sm:inline">
+            <span className="hidden rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground uppercase sm:inline">
               {PROVIDER_OPTIONS.find((o) => o.id === providerMode)?.hint}
             </span>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {messages.length === 0 && !activeThreadId && !sending ? (
-              <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-8 text-center">
-                <span className="inline-flex size-14 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 shadow-[0_0_40px_-12px_var(--accent)]">
-                  <Sparkles className="size-6 text-accent" />
+              <div className="relative mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-6 text-center">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--accent),transparent_70%)] opacity-[0.09] blur-3xl"
+                />
+                <span className="relative inline-flex size-15 items-center justify-center rounded-2xl border border-accent/30 bg-linear-to-br from-accent/15 via-white/[0.03] to-primary/15 shadow-[inset_0_1px_0_0_oklch(1_0_0/18%),0_0_46px_-12px_var(--accent)]">
+                  <Sparkles className="size-6.5 text-accent" />
                 </span>
-                <div className="space-y-2">
-                  <h2 className="text-2xl font-medium tracking-tight text-balance">
+                <div className="relative space-y-2.5">
+                  <h2 className="text-fade text-[1.85rem] font-medium tracking-[-0.025em] text-balance sm:text-[2.15rem]">
                     How can I help you today?
                   </h2>
-                  <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-                    Switch between Sarvam AI, Google Gemini, or Duet mode. Click the mic to speak in English or Indian
-                    languages, or tap Listen on any reply.
+                  <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+                    Switch between Sarvam AI, Google Gemini, or Duet mode. Speak in English or Indian languages, or tap
+                    Listen on any reply.
                   </p>
                 </div>
-                <div className="grid w-full gap-2.5 sm:grid-cols-2">
-                  {STARTER_PROMPTS.map((prompt) => (
+                <div className="relative grid w-full gap-2.5 sm:grid-cols-2">
+                  {STARTER_CARDS.map((card) => (
                     <button
-                      key={prompt}
+                      key={card.prompt}
                       type="button"
-                      onClick={() => void sendMessage(prompt)}
-                      className="glass-inset cursor-pointer rounded-xl px-4 py-3 text-left text-xs leading-relaxed text-foreground/85 transition-colors hover:border-accent/40 hover:bg-white/[0.05] hover:text-foreground"
+                      onClick={() => void sendMessage(card.prompt)}
+                      className="group glass-inset flex cursor-pointer flex-col gap-2 rounded-2xl px-4 py-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-white/[0.045] hover:shadow-[0_18px_40px_-28px_oklch(0.848_0.142_204/55%)]"
                     >
-                      {prompt}
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9.5px] font-medium tracking-[0.14em] text-accent/85 uppercase">
+                          {card.tag}
+                        </span>
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="size-3.5 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
+                        />
+                      </span>
+                      <span className="text-[13px] leading-relaxed text-foreground/90 group-hover:text-foreground">
+                        {card.prompt}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -766,21 +810,21 @@ export function ChatView() {
                   const isTtsLoading = ttsLoadingId === message.id
                   return isUser ? (
                     <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl rounded-br-md border border-primary/25 bg-primary/15 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                      <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-primary/35 bg-linear-to-br from-primary/26 to-primary/14 px-4.5 py-3 text-[14.5px] leading-relaxed whitespace-pre-wrap text-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/12%),0_12px_30px_-20px_var(--primary)]">
                         {message.content}
                       </div>
                     </div>
                   ) : (
                     <div key={message.id} className="flex gap-3">
-                      <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-elevated/70">
+                      <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-linear-to-br from-elevated/90 to-background/80 shadow-[inset_0_1px_0_0_oklch(1_0_0/10%)]">
                         <BrandMark className="size-4.5 text-foreground" />
                       </span>
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex items-center gap-2">
-                            <span className="text-xs font-medium">MissionZero AI</span>
+                            <span className="text-xs font-medium text-foreground">MissionZero AI</span>
                             {message.model ? (
-                              <span className="font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground uppercase">
+                              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-px font-mono text-[9px] tracking-[0.12em] text-muted-foreground uppercase">
                                 {message.model}
                               </span>
                             ) : null}
@@ -791,8 +835,10 @@ export function ChatView() {
                               onClick={() => void toggleSpeak(message)}
                               disabled={isTtsLoading}
                               className={cn(
-                                'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors hover:bg-white/[0.06]',
-                                isSpeaking ? 'text-accent' : 'text-muted-foreground hover:text-foreground',
+                                'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase transition-all',
+                                isSpeaking
+                                  ? 'border-accent/40 bg-accent/12 text-accent'
+                                  : 'border-transparent text-muted-foreground hover:border-white/10 hover:bg-white/[0.06] hover:text-foreground',
                               )}
                               aria-label={isSpeaking ? 'Stop audio' : 'Listen with Sarvam Voice'}
                             >
@@ -808,7 +854,7 @@ export function ChatView() {
                             <CopyButton text={message.content} />
                           </div>
                         </div>
-                        <div className="glass-inset rounded-2xl rounded-tl-md px-4 py-3.5">
+                        <div className="glass-inset rounded-2xl rounded-tl-sm px-5 py-4">
                           <ChatMarkdown content={message.content} />
                         </div>
                         {sourcesByMessageId[message.id]?.length ? (
@@ -861,8 +907,12 @@ export function ChatView() {
             )}
           </div>
 
-          <div className="border-t border-border bg-background/40 p-3 sm:p-4">
-            <div className="mx-auto max-w-3xl space-y-2">
+          <div className="relative border-t border-white/[0.07] bg-background/50 p-3 backdrop-blur-md sm:p-4">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-10 -top-px h-px bg-linear-to-r from-transparent via-accent/35 to-transparent"
+            />
+            <div className="mx-auto max-w-3xl space-y-2.5">
               {activeProviderMissing ? (
                 <Notice tone="warning" icon={<CircleAlert />}>
                   {activeProviderLabel} is not configured on this server yet. Switch models above or add the missing key
@@ -874,7 +924,7 @@ export function ChatView() {
                   {sendError}
                 </Notice>
               ) : null}
-              <div className="glass-inset flex items-end gap-2 rounded-2xl p-2 pl-3 focus-within:border-accent/45">
+              <div className="glass-inset flex items-end gap-2.5 rounded-2xl p-2 pl-2.5 transition-all duration-200 focus-within:border-accent/50 focus-within:shadow-[inset_0_1px_0_0_oklch(1_0_0/10%),0_0_0_3px_oklch(0.848_0.142_204/12%),0_16px_44px_-24px_oklch(0.848_0.142_204/45%)]">
                 <button
                   type="button"
                   onClick={() => void toggleRecording()}
@@ -882,12 +932,12 @@ export function ChatView() {
                   aria-label={recording ? 'Stop voice recording' : 'Speak with Sarvam Voice'}
                   title={recording ? 'Tap to stop recording and transcribe' : 'Speak with Sarvam Voice (English & Indian languages)'}
                   className={cn(
-                    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-all disabled:opacity-50',
+                    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all disabled:opacity-50',
                     recording
-                      ? 'animate-pulse border-destructive/60 bg-destructive/20 text-destructive'
+                      ? 'animate-pulse border-destructive/60 bg-destructive/20 text-destructive shadow-[0_0_0_4px_oklch(0.68_0.205_18/18%)]'
                       : transcribing
                         ? 'border-accent/40 bg-accent/15 text-accent'
-                        : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:border-accent/40 hover:text-foreground',
+                        : 'border-white/10 bg-white/[0.04] text-muted-foreground hover:border-accent/45 hover:bg-accent/10 hover:text-accent',
                   )}
                 >
                   {transcribing ? (
@@ -913,14 +963,14 @@ export function ChatView() {
                   rows={1}
                   maxLength={4000}
                   disabled={sending}
-                  className="max-h-36 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
+                  className="max-h-36 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-[14.5px] leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus:outline-none disabled:opacity-60"
                 />
                 <Button
                   size="icon-sm"
                   disabled={!input.trim() || sending || recording || transcribing}
                   onClick={() => void sendMessage()}
                   aria-label="Send message"
-                  className="shrink-0 rounded-xl"
+                  className="size-9 shrink-0 rounded-full"
                 >
                   {sending ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
                 </Button>
