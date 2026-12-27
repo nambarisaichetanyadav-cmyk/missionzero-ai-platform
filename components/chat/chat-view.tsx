@@ -2,7 +2,7 @@
 
 import { useAuth } from '@clerk/nextjs'
 import { useEffect, useRef, useState } from 'react'
-import useSWR from 'swr'
+import useSWR, { preload } from 'swr'
 import {
   ArrowUp,
   Check,
@@ -90,6 +90,28 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+function splitSpeechChunks(text: string, firstMax = 320, nextMax = 750): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim()
+  if (cleaned.length <= firstMax) return cleaned ? [cleaned] : []
+  const chunks: string[] = []
+  let rest = cleaned
+  let isFirst = true
+  while (rest.length > 0 && chunks.length < 4) {
+    const limit = isFirst ? firstMax : nextMax
+    if (rest.length <= limit) {
+      chunks.push(rest)
+      break
+    }
+    const slice = rest.slice(0, limit)
+    const sentenceEnd = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '), slice.lastIndexOf('। '))
+    const cut = sentenceEnd > limit * 0.4 ? sentenceEnd + 1 : Math.max(slice.lastIndexOf(' '), Math.floor(limit * 0.8))
+    chunks.push(rest.slice(0, cut).trim())
+    rest = rest.slice(cut).trim()
+    isFirst = false
+  }
+  return chunks.filter(Boolean)
+}
+
 export function ChatView() {
   const { userId, isLoaded } = useAuth()
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
@@ -110,10 +132,12 @@ export function ChatView() {
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<BlobPart[]>([])
 
-  // Sarvam Voice (TTS playback)
+  // Sarvam Voice (TTS playback + in-memory cache + chunked fast start)
   const [speakingId, setSpeakingId] = useState<string | null>(null)
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioCacheRef = useRef<Map<string, string[]>>(new Map())
+  const playbackCancelRef = useRef(0)
 
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -137,6 +161,8 @@ export function ChatView() {
     shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
   })
 
+  const threadFetcher = ([url]: readonly [string, string]) => apiGet<ThreadResponse>(url)
+
   const threadKey =
     isLoaded && userId && activeThreadId ? ([`/api/chat/${activeThreadId}`, userId] as const) : null
   const {
@@ -144,11 +170,18 @@ export function ChatView() {
     error: threadError,
     isLoading: threadLoading,
     mutate: mutateThread,
-  } = useSWR<ThreadResponse>(threadKey, ([url]: readonly [string, string]) => apiGet<ThreadResponse>(url), {
+  } = useSWR<ThreadResponse>(threadKey, threadFetcher, {
     revalidateOnFocus: false,
+    revalidateIfStale: false,
+    dedupingInterval: 60_000,
     shouldRetryOnError: (err) =>
       !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403 && err.status !== 404),
   })
+
+  function prefetchThread(id: string) {
+    if (!userId) return
+    void preload([`/api/chat/${id}`, userId] as const, threadFetcher)
+  }
 
   const threads = threadsData?.threads ?? []
   const savedMessages = activeThreadId && threadData?.thread?.id === activeThreadId ? threadData.thread.messages : []
@@ -172,11 +205,48 @@ export function ChatView() {
   }, [])
 
   function stopSpeaking() {
+    playbackCancelRef.current += 1
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current = null
     }
     setSpeakingId(null)
+    setTtsLoadingId(null)
+  }
+
+  async function fetchTtsDataUrl(text: string): Promise<string> {
+    const response = await fetch('/api/chat/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+    const payload = (await response.json().catch(() => null)) as
+      | { ok?: boolean; audioBase64?: string; mimeType?: string; message?: string }
+      | null
+    if (!response.ok || !payload?.ok || !payload.audioBase64) {
+      throw new Error(payload?.message || 'Could not generate voice audio.')
+    }
+    return `data:${payload.mimeType || 'audio/mpeg'};base64,${payload.audioBase64}`
+  }
+
+  function playDataUrl(url: string, runId: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (playbackCancelRef.current !== runId) {
+        resolve()
+        return
+      }
+      const audio = new Audio(url)
+      audioRef.current = audio
+      audio.onended = () => {
+        if (audioRef.current === audio) audioRef.current = null
+        resolve()
+      }
+      audio.onerror = () => {
+        if (audioRef.current === audio) audioRef.current = null
+        reject(new Error('Your browser could not play the generated audio.'))
+      }
+      void audio.play().catch(reject)
+    })
   }
 
   async function toggleSpeak(message: ChatMessageDTO) {
@@ -185,38 +255,66 @@ export function ChatView() {
       return
     }
     stopSpeaking()
+    const runId = playbackCancelRef.current
     setSendError(null)
+
+    const cached = audioCacheRef.current.get(message.id)
+    if (cached && cached.length > 0) {
+      setSpeakingId(message.id)
+      try {
+        for (const url of cached) {
+          if (playbackCancelRef.current !== runId) break
+          await playDataUrl(url, runId)
+        }
+      } catch (error) {
+        if (playbackCancelRef.current === runId) {
+          setSendError(error instanceof Error ? error.message : 'Audio playback failed.')
+        }
+      } finally {
+        if (playbackCancelRef.current === runId) setSpeakingId(null)
+      }
+      return
+    }
+
+    const chunks = splitSpeechChunks(message.content)
+    if (chunks.length === 0) return
+
     setTtsLoadingId(message.id)
     try {
-      const response = await fetch('/api/chat/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: message.content }),
-      })
-      const payload = (await response.json().catch(() => null)) as
-        | { ok?: boolean; audioBase64?: string; mimeType?: string; message?: string }
-        | null
-      if (!response.ok || !payload?.ok || !payload.audioBase64) {
-        throw new Error(payload?.message || 'Could not generate voice audio.')
-      }
-      const audio = new Audio(`data:${payload.mimeType || 'audio/wav'};base64,${payload.audioBase64}`)
-      audioRef.current = audio
-      setSpeakingId(message.id)
-      audio.onended = () => {
-        if (audioRef.current === audio) audioRef.current = null
-        setSpeakingId((prev) => (prev === message.id ? null : prev))
-      }
-      audio.onerror = () => {
-        if (audioRef.current === audio) audioRef.current = null
-        setSpeakingId(null)
-        setSendError('Your browser could not play the generated audio.')
-      }
-      await audio.play()
-    } catch (error) {
-      setSpeakingId(null)
-      setSendError(error instanceof Error ? error.message : 'Sarvam voice playback failed.')
-    } finally {
+      // Fetch the short first chunk immediately so audio starts fast, while prefetching the rest.
+      const collected: string[] = []
+      const firstPromise = fetchTtsDataUrl(chunks[0])
+      let nextPromise: Promise<string> | null = chunks.length > 1 ? fetchTtsDataUrl(chunks[1]) : null
+
+      const firstUrl = await firstPromise
+      if (playbackCancelRef.current !== runId) return
+      collected.push(firstUrl)
       setTtsLoadingId(null)
+      setSpeakingId(message.id)
+      await playDataUrl(firstUrl, runId)
+
+      for (let i = 1; i < chunks.length; i += 1) {
+        if (playbackCancelRef.current !== runId) break
+        const currentPromise = nextPromise ?? fetchTtsDataUrl(chunks[i])
+        nextPromise = i + 1 < chunks.length ? fetchTtsDataUrl(chunks[i + 1]) : null
+        const url = await currentPromise
+        if (playbackCancelRef.current !== runId) break
+        collected.push(url)
+        await playDataUrl(url, runId)
+      }
+
+      if (collected.length === chunks.length) {
+        audioCacheRef.current.set(message.id, collected)
+      }
+    } catch (error) {
+      if (playbackCancelRef.current === runId) {
+        setSendError(error instanceof Error ? error.message : 'Sarvam voice playback failed.')
+      }
+    } finally {
+      if (playbackCancelRef.current === runId) {
+        setTtsLoadingId(null)
+        setSpeakingId(null)
+      }
     }
   }
 
@@ -492,6 +590,8 @@ export function ChatView() {
                     >
                       <button
                         type="button"
+                        onMouseEnter={() => prefetchThread(thread.id)}
+                        onFocus={() => prefetchThread(thread.id)}
                         onClick={() => selectThread(thread.id)}
                         className="min-w-0 flex-1 cursor-pointer text-left outline-none"
                       >

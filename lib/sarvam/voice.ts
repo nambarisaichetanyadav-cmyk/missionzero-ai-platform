@@ -128,23 +128,37 @@ export async function synthesizeWithSarvam(input: {
 
   const targetLanguage = input.languageCode || detectIndicLanguageCode(cleanText)
 
-  let response: Response
-  try {
-    response = await fetch(SARVAM_TTS_URL, {
+  const requestTts = async (includeMp3Codec: boolean) => {
+    const body: Record<string, unknown> = {
+      text: cleanText,
+      target_language_code: targetLanguage,
+      model: SARVAM_TTS_MODEL,
+      speaker: input.speaker || SARVAM_TTS_SPEAKER,
+    }
+    if (includeMp3Codec) {
+      // MP3 is ~8-10x smaller than uncompressed WAV for much faster playback start.
+      body.output_audio_codec = 'mp3'
+    }
+    return fetch(SARVAM_TTS_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'api-subscription-key': apiKey,
       },
-      body: JSON.stringify({
-        text: cleanText,
-        target_language_code: targetLanguage,
-        model: SARVAM_TTS_MODEL,
-        speaker: input.speaker || SARVAM_TTS_SPEAKER,
-      }),
-      signal: AbortSignal.timeout(input.timeoutMs ?? 30_000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(input.timeoutMs ?? 25_000),
       cache: 'no-store',
     })
+  }
+
+  let response: Response
+  let usedMp3 = true
+  try {
+    response = await requestTts(true)
+    if (response.status === 400) {
+      usedMp3 = false
+      response = await requestTts(false)
+    }
   } catch (error) {
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       throw new SarvamError('timeout', 'Sarvam voice synthesis timed out.', 504)
@@ -176,5 +190,9 @@ export async function synthesizeWithSarvam(input: {
     throw new SarvamError('invalid_response', 'Sarvam AI returned no audio.', 502)
   }
 
-  return { audioBase64: first, mimeType: 'audio/wav', languageCode: targetLanguage }
+  return {
+    audioBase64: first,
+    mimeType: usedMp3 ? 'audio/mpeg' : 'audio/wav',
+    languageCode: targetLanguage,
+  }
 }

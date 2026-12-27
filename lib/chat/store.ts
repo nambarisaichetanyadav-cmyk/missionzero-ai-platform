@@ -15,6 +15,14 @@ let chatSchemaReady: Promise<void> | null = null
 export async function ensureChatSchema(): Promise<void> {
   if (!chatSchemaReady) {
     chatSchemaReady = (async () => {
+      // Fast path: 1 lightweight probe instead of 16 sequential DDL statements on every cold start.
+      try {
+        await db.execute(sql`SELECT "id", "user_id", "title", "created_at", "updated_at" FROM "chat_threads" LIMIT 0`)
+        await db.execute(sql`SELECT "id", "thread_id", "user_id", "role", "content", "model", "created_at" FROM "chat_messages" LIMIT 0`)
+        return
+      } catch {
+        // Schema missing or outdated — fall through to idempotent self-heal below.
+      }
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS "chat_threads" (
           "id" text PRIMARY KEY NOT NULL,
@@ -154,18 +162,21 @@ export async function createChatThread(userId: string, title = 'New chat'): Prom
 
 export async function loadChatThread(threadId: string, userId: string): Promise<ChatThreadDetail | null> {
   await ensureChatSchema()
-  const [thread] = await db
-    .select()
-    .from(chatThreads)
-    .where(and(eq(chatThreads.id, threadId), eq(chatThreads.userId, userId)))
-    .limit(1)
+  // Fetch thread metadata and messages in parallel to cut latency in half.
+  const [threadRows, messages] = await Promise.all([
+    db
+      .select()
+      .from(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.userId, userId)))
+      .limit(1),
+    db
+      .select()
+      .from(chatMessages)
+      .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.userId, userId)))
+      .orderBy(asc(chatMessages.createdAt)),
+  ])
+  const thread = threadRows[0]
   if (!thread) return null
-
-  const messages = await db
-    .select()
-    .from(chatMessages)
-    .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.userId, userId)))
-    .orderBy(asc(chatMessages.createdAt))
 
   return {
     ...rowToThread(thread),
