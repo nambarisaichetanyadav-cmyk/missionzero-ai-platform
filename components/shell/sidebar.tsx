@@ -39,31 +39,31 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto px-3.5 py-4.5">
+    <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
       <Link
         href="/"
         onClick={onNavigate}
-        className="group flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors outline-none hover:bg-white/[0.025] focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-linear-to-br from-primary/30 via-primary/15 to-accent/15 shadow-[inset_0_1px_0_0_oklch(1_0_0/18%),0_0_30px_-10px_var(--accent)] transition-all duration-300 group-hover:scale-[1.03] group-hover:border-accent/35 group-hover:shadow-[0_0_36px_-8px_var(--accent)]">
-          <BrandMark className="size-6.5 text-foreground" />
+        <span className="relative inline-flex size-8.5 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-zinc-950 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors group-hover:border-white/30">
+          <BrandMark className="size-5 text-white" />
         </span>
         <span className="leading-tight">
-          <span className="block text-[15.5px] font-semibold tracking-tight">
-            Mission<span className="text-accent glow-accent">Zero</span>
+          <span className="block text-[14.5px] font-semibold tracking-[-0.02em] text-white">
+            MissionZero
           </span>
-          <span className="block font-mono text-[9px] tracking-[0.22em] text-muted-foreground uppercase">
-            Autonomous AI OS
+          <span className="block font-mono text-[9px] tracking-[0.14em] text-zinc-500 uppercase">
+            Carbon OS
           </span>
         </span>
       </Link>
 
-      <div aria-hidden="true" className="mx-2 h-px bg-linear-to-r from-white/10 via-white/[0.04] to-transparent" />
+      <div aria-hidden="true" className="mx-2 h-px bg-white/[0.07]" />
 
       <nav aria-label="Primary" className="flex-1 space-y-5">
         {NAV_SECTIONS.map((section) => (
           <div key={section.label}>
-            <Eyebrow className="block px-3 pb-2 text-[9.5px] text-muted-foreground/80">{section.label}</Eyebrow>
+            <Eyebrow className="block px-2.5 pb-1.5 text-[9.5px] tracking-[0.14em] text-zinc-500">{section.label}</Eyebrow>
             <ul className="space-y-0.5">
               {section.items.map((item) => {
                 const active = isActivePath(pathname, item.href)
@@ -75,34 +75,34 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'group relative isolate flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                        'group relative isolate flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active ? 'text-white' : 'text-zinc-400 hover:text-zinc-100',
                       )}
                     >
                       {active ? (
                         <motion.span
                           aria-hidden="true"
                           layoutId={reducedMotion ? undefined : `nav-pill-${pillId}`}
-                          transition={{ type: 'spring', stiffness: 440, damping: 36 }}
-                          className="absolute inset-0 -z-10 rounded-xl border border-white/10 bg-linear-to-r from-primary/26 via-white/[0.055] to-accent/[0.09] shadow-[inset_0_1px_0_0_oklch(1_0_0/12%),0_10px_28px_-18px_var(--primary)]"
+                          transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                          className="absolute inset-0 -z-10 rounded-lg border border-white/12 bg-zinc-900"
                         />
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-0 -z-10 rounded-xl border border-transparent bg-white/[0.035] opacity-0 transition-all duration-200 group-hover:border-white/[0.06] group-hover:opacity-100"
+                          className="absolute inset-0 -z-10 rounded-lg bg-white/[0.04] opacity-0 transition-opacity duration-150 group-hover:opacity-100"
                         />
                       )}
                       {active ? (
                         <span
                           aria-hidden="true"
-                          className="absolute top-1/2 left-0 h-5 w-[2.5px] -translate-y-1/2 rounded-full bg-linear-to-b from-accent via-accent to-primary shadow-[0_0_12px_1px_var(--accent)]"
+                          className="absolute top-1/2 left-0 h-4 w-[2px] -translate-y-1/2 rounded-full bg-positive"
                         />
                       ) : null}
                       <item.icon
                         aria-hidden="true"
                         className={cn(
-                          'size-[17px] shrink-0 transition-all duration-200',
-                          active ? 'text-accent' : 'text-muted-foreground group-hover:translate-x-[1px] group-hover:text-foreground',
+                          'size-4 shrink-0 transition-colors',
+                          active ? 'text-positive' : 'text-zinc-500 group-hover:text-zinc-200',
                         )}
                       />
                       <span className="flex-1 truncate">{item.label}</span>
@@ -110,7 +110,7 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
                       {badge ? (
                         <span
                           className={cn(
-                            'rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-[0.12em] uppercase backdrop-blur-md',
+                            'rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-[0.08em] uppercase',
                             toneSoft[badge.tone],
                           )}
                         >
@@ -126,27 +126,18 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="glass-inset relative space-y-2 overflow-hidden rounded-2xl p-3.5">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-8 size-28 rounded-full bg-positive/16 blur-2xl"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-linear-to-r from-transparent via-positive/45 to-transparent"
-        />
-        <div className="relative flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">
+      <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-[#0f0f12] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
             <ShieldCheck aria-hidden="true" className="size-3.5 text-positive" />
-            <span className="text-xs font-medium text-foreground">Private workspace</span>
+            <span className="text-xs font-medium text-zinc-100">Private workspace</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-positive/25 bg-positive/10 px-1.5 py-0.5 font-mono text-[8.5px] tracking-[0.12em] text-positive uppercase">
-            <span className="size-1 rounded-full bg-positive" aria-hidden="true" />
-            Isolated
+          <span className="rounded border border-positive/30 bg-positive/10 px-1.5 py-px font-mono text-[8.5px] font-medium tracking-[0.1em] text-positive uppercase">
+            Live
           </span>
         </div>
-        <p className="relative text-[11.5px] leading-relaxed text-muted-foreground">
-          Chats, tasks, missions and generated files are scoped privately to your account in Neon Postgres.
+        <p className="text-[11px] leading-relaxed text-zinc-400">
+          Isolated per user in Neon Postgres. Your chats, missions, and files stay private.
         </p>
       </div>
     </div>

@@ -31,10 +31,10 @@ export const NETWORK_IDENTITY: Record<
   NetworkAgentId,
   { name: string; short: string; role: string; color: string }
 > = {
-  orchestrator: { name: 'Orchestrator', short: 'ORCHESTRATOR', role: 'Central intelligence', color: '#9d8dff' },
-  research: { name: 'Research Agent', short: 'RESEARCH', role: 'Information discovery', color: '#5fe3ff' },
-  creation: { name: 'Creation Agent', short: 'CREATION', role: 'Document generation', color: '#8b6bff' },
-  verification: { name: 'Verification Agent', short: 'VERIFICATION', role: 'Quality control', color: '#45e0b2' },
+  orchestrator: { name: 'Orchestrator', short: 'ORCHESTRATOR', role: 'Central intelligence', color: '#fafafa' },
+  research: { name: 'Research Agent', short: 'RESEARCH', role: 'Information discovery', color: '#22d3ee' },
+  creation: { name: 'Creation Agent', short: 'CREATION', role: 'Document generation', color: '#a1a1aa' },
+  verification: { name: 'Verification Agent', short: 'VERIFICATION', role: 'Quality control', color: '#34d399' },
 }
 
 export const NETWORK_ORDER: NetworkAgentId[] = ['orchestrator', 'research', 'creation', 'verification']

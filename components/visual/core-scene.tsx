@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const CYAN = '#6fe6ff'
-const VIOLET = '#8a68ff'
-const VIOLET_DEEP = '#38228f'
+const CYAN = '#22d3ee'
+const VIOLET = '#34d399'
+const VIOLET_DEEP = '#064e3b'
 const PARTICLE_COUNT = 190
 
 function useGlowTexture() {
@@ -18,8 +18,8 @@ function useGlowTexture() {
     const context = canvas.getContext('2d')
     if (!context) return null
     const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-    gradient.addColorStop(0, 'rgba(154, 123, 255, 0.4)')
-    gradient.addColorStop(0.3, 'rgba(111, 230, 255, 0.14)')
+    gradient.addColorStop(0, 'rgba(52, 211, 153, 0.34)')
+    gradient.addColorStop(0.35, 'rgba(34, 211, 238, 0.14)')
     gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
     context.fillStyle = gradient
     context.fillRect(0, 0, size, size)
@@ -189,8 +189,8 @@ function CoreRig({ active }: { active: boolean }) {
           <bufferAttribute attach="attributes-position" args={[positions, 3]} />
         </bufferGeometry>
         <pointsMaterial
-          color="#9ed8ff"
-          size={0.036}
+          color="#d4d4d8"
+          size={0.032}
           sizeAttenuation
           transparent
           opacity={0.62}

@@ -1,7 +1,7 @@
 import type { ApprovalStatus, MissionStatus, Priority, TaskStatus, Tone } from '@/lib/types'
 
 export const toneText: Record<Tone, string> = {
-  primary: 'text-primary',
+  primary: 'text-foreground',
   accent: 'text-accent',
   positive: 'text-positive',
   warning: 'text-warning',
@@ -10,30 +10,30 @@ export const toneText: Record<Tone, string> = {
 }
 
 export const toneSoft: Record<Tone, string> = {
-  primary: 'border-primary/30 bg-primary/12 text-primary',
-  accent: 'border-accent/30 bg-accent/12 text-accent',
-  positive: 'border-positive/30 bg-positive/12 text-positive',
-  warning: 'border-warning/30 bg-warning/12 text-warning',
-  danger: 'border-destructive/35 bg-destructive/12 text-destructive',
-  neutral: 'border-border bg-elevated/70 text-muted-foreground',
+  primary: 'border-white/15 bg-white/[0.07] text-foreground',
+  accent: 'border-accent/25 bg-accent/[0.09] text-accent',
+  positive: 'border-positive/25 bg-positive/[0.09] text-positive',
+  warning: 'border-warning/25 bg-warning/[0.09] text-warning',
+  danger: 'border-destructive/30 bg-destructive/[0.1] text-destructive',
+  neutral: 'border-white/10 bg-white/[0.04] text-muted-foreground',
 }
 
 export const toneDot: Record<Tone, string> = {
-  primary: 'bg-primary',
+  primary: 'bg-foreground',
   accent: 'bg-accent',
   positive: 'bg-positive',
   warning: 'bg-warning',
   danger: 'bg-destructive',
-  neutral: 'bg-muted-foreground',
+  neutral: 'bg-zinc-500',
 }
 
 export const toneBar: Record<Tone, string> = {
-  primary: 'bg-linear-to-r from-primary to-accent',
-  accent: 'bg-linear-to-r from-accent/80 to-accent',
+  primary: 'bg-zinc-100',
+  accent: 'bg-accent',
   positive: 'bg-positive',
   warning: 'bg-warning',
   danger: 'bg-destructive',
-  neutral: 'bg-muted-foreground',
+  neutral: 'bg-zinc-500',
 }
 
 export const priorityTone: Record<Priority, Tone> = {

@@ -1,12 +1,12 @@
 import { ClerkProvider } from '@clerk/nextjs'
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Geist_Mono, Space_Grotesk } from 'next/font/google'
+import { Geist_Mono, Inter } from 'next/font/google'
 import './globals.css'
 
-const spaceGrotesk = Space_Grotesk({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-space-grotesk',
+  variable: '--font-inter',
   display: 'swap',
 })
 
@@ -38,14 +38,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#080a12',
+  themeColor: '#09090b',
   width: 'device-width',
   initialScale: 1,
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`dark ${spaceGrotesk.variable} ${geistMono.variable} bg-background`}>
+    <html lang="en" className={`dark ${inter.variable} ${geistMono.variable} bg-background`}>
       <body className="min-h-svh font-sans antialiased">
         <ClerkProvider
           signInUrl="/sign-in"
@@ -54,25 +54,26 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           signUpFallbackRedirectUrl="/"
           appearance={{
             variables: {
-              colorPrimary: '#7f6df2',
-              colorBackground: '#0b0e18',
-              colorInput: '#111626',
-              colorInputForeground: '#f6f8fd',
-              colorForeground: '#f6f8fd',
-              colorMutedForeground: '#a6b1c8',
-              colorNeutral: '#f6f8fd',
-              borderRadius: '0.9rem',
+              colorPrimary: '#fafafa',
+              colorBackground: '#0f0f12',
+              colorInput: '#09090c',
+              colorInputForeground: '#fafafa',
+              colorForeground: '#fafafa',
+              colorMutedForeground: '#a1a1aa',
+              colorNeutral: '#fafafa',
+              borderRadius: '0.625rem',
             },
             elements: {
-              card: 'border border-white/10 bg-[#0b0e18]/92 shadow-[0_32px_90px_-30px_rgba(0,0,0,0.95)] backdrop-blur-2xl',
-              headerTitle: 'text-[#f6f8fd] tracking-tight font-medium',
-              headerSubtitle: 'text-[#a6b1c8]',
+              card: 'border border-white/10 bg-[#0f0f12] shadow-2xl',
+              headerTitle: 'text-[#fafafa] tracking-tight font-semibold',
+              headerSubtitle: 'text-[#a1a1aa]',
+              formButtonPrimary: 'bg-[#fafafa] text-[#09090b] hover:bg-zinc-200 font-medium',
               socialButtonsBlockButton:
-                'border border-white/10 bg-white/[0.04] text-[#f6f8fd] hover:border-[#6ee7f2]/35 hover:bg-white/[0.08] transition-colors',
+                'border border-white/12 bg-[#16161a] text-[#fafafa] hover:border-white/25 hover:bg-[#1e1e23] transition-colors',
               formFieldInput:
-                'border border-white/10 bg-[#111626] text-[#f6f8fd] focus:border-[#6ee7f2]/50 focus:ring-2 focus:ring-[#6ee7f2]/20',
-              footerActionLink: 'text-[#6ee7f2] hover:text-[#a2f3fa]',
-              userButtonPopoverCard: 'border border-white/10 bg-[#0b0e18]/96 text-[#f6f8fd] shadow-2xl backdrop-blur-xl',
+                'border border-white/12 bg-[#09090c] text-[#fafafa] focus:border-white/35 focus:ring-1 focus:ring-white/20',
+              footerActionLink: 'text-[#34d399] hover:text-[#6ee7b7]',
+              userButtonPopoverCard: 'border border-white/10 bg-[#0f0f12] text-[#fafafa] shadow-2xl',
               avatarBox: 'ring-1 ring-white/15',
             },
           }}

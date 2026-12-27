@@ -17,28 +17,21 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/10 bg-[#060913] shadow-[inset_0_1px_0_0_oklch(1_0_0/5%)]">
-      <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-3.5 py-2">
-        <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="flex items-center gap-1">
-            <span className="size-1.5 rounded-full bg-white/15" />
-            <span className="size-1.5 rounded-full bg-white/15" />
-            <span className="size-1.5 rounded-full bg-accent/50" />
-          </span>
-          <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-            {language || 'code'}
-          </span>
+    <div className="my-3 overflow-hidden rounded-lg border border-white/10 bg-[#050507]">
+      <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#0d0d10] px-3.5 py-2">
+        <span className="font-mono text-[10px] tracking-[0.12em] text-zinc-400 uppercase">
+          {language || 'code'}
         </span>
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-transparent px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:border-white/10 hover:bg-white/[0.06] hover:text-foreground"
+          className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/10 bg-transparent px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] text-zinc-400 uppercase transition-colors hover:border-white/20 hover:bg-white/[0.05] hover:text-white"
         >
           {copied ? <Check className="size-3 text-positive" /> : <Copy className="size-3" />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-[1.65] text-foreground/92">
+      <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-[1.65] text-zinc-100">
         <code>{code}</code>
       </pre>
     </div>
@@ -61,7 +54,7 @@ function renderInline(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={key++}
-          className="rounded-md border border-accent/20 bg-accent/[0.08] px-1.5 py-0.5 font-mono text-[0.86em] text-accent"
+          className="rounded border border-white/12 bg-zinc-900 px-1.5 py-0.5 font-mono text-[0.86em] text-zinc-100"
         >
           {token.slice(1, -1)}
         </code>,

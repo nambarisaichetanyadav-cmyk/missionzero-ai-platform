@@ -15,11 +15,11 @@ function CoreFallback({ active }: { active: boolean }) {
   return (
     <div className="absolute inset-0 grid place-items-center">
       <div className={cn('relative size-56 sm:size-64', active && 'animate-breathe')}>
-        <span className="absolute inset-0 rounded-full border border-accent/15" />
-        <span className="absolute inset-0 rotate-45 rounded-full border border-primary/20 [transform:rotateX(62deg)]" />
-        <span className="absolute inset-8 rounded-full border border-primary/25" />
-        <span className="absolute inset-14 rounded-full bg-[radial-gradient(circle,var(--accent)_0%,var(--primary)_42%,transparent_74%)] opacity-55 blur-md" />
-        <span className="absolute inset-[38%] rounded-full bg-foreground/85 shadow-[0_0_70px_24px_var(--primary)]" />
+        <span className="absolute inset-0 rounded-full border border-white/15" />
+        <span className="absolute inset-0 rotate-45 rounded-full border border-positive/25 [transform:rotateX(62deg)]" />
+        <span className="absolute inset-8 rounded-full border border-accent/25" />
+        <span className="absolute inset-14 rounded-full bg-[radial-gradient(circle,var(--accent)_0%,var(--positive)_42%,transparent_74%)] opacity-30 blur-md" />
+        <span className="absolute inset-[38%] rounded-full bg-white/90 shadow-[0_0_60px_18px_rgba(52,211,153,0.35)]" />
       </div>
     </div>
   )

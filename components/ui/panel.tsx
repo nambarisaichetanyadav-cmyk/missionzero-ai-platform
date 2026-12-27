@@ -3,10 +3,7 @@ import { cn } from '@/lib/utils'
 export function Panel({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
-      className={cn(
-        'glass relative rounded-2xl text-card-foreground before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-white/14 before:to-transparent',
-        className,
-      )}
+      className={cn('glass relative rounded-xl text-card-foreground', className)}
       {...props}
     />
   )
@@ -15,7 +12,7 @@ export function Panel({ className, ...props }: React.ComponentProps<'div'>) {
 export function Eyebrow({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
-      className={cn('font-mono text-[10px] font-medium tracking-[0.2em] text-muted-foreground uppercase', className)}
+      className={cn('font-mono text-[10px] font-medium tracking-[0.14em] text-zinc-500 uppercase', className)}
       {...props}
     />
   )
@@ -36,15 +33,10 @@ export function PanelHeading({
 }) {
   return (
     <div className={cn('flex items-start justify-between gap-4', className)}>
-      <div className="min-w-0 space-y-1.5">
-        {eyebrow ? (
-          <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-linear-to-r from-accent to-primary/80" />
-            <Eyebrow className="text-muted-foreground/90">{eyebrow}</Eyebrow>
-          </span>
-        ) : null}
-        <h2 className="text-base font-medium tracking-tight text-balance sm:text-lg">{title}</h2>
-        {description ? <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p> : null}
+      <div className="min-w-0 space-y-1">
+        {eyebrow ? <Eyebrow className="block">{eyebrow}</Eyebrow> : null}
+        <h2 className="text-[15.5px] font-semibold tracking-[-0.015em] text-white text-balance sm:text-[17px]">{title}</h2>
+        {description ? <p className="text-[13px] leading-relaxed text-zinc-400 text-pretty">{description}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

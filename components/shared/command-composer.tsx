@@ -160,28 +160,21 @@ export function CommandComposer({
     >
       <div
         className={cn(
-          'group/composer relative rounded-2xl border border-white/10 bg-background/45 shadow-[inset_0_1px_0_0_oklch(1_0_0/6%),0_24px_60px_-40px_oklch(0_0_0/90%)] backdrop-blur-xl transition-all duration-300 focus-within:border-accent/45 focus-within:bg-background/60 focus-within:shadow-[inset_0_1px_0_0_oklch(1_0_0/8%),0_0_0_4px_oklch(0.845_0.138_205/10%),0_24px_70px_-40px_oklch(0.845_0.138_205/40%)]',
-          listening && 'border-accent/50 shadow-[inset_0_1px_0_0_oklch(1_0_0/8%),0_0_0_4px_oklch(0.845_0.138_205/14%),0_24px_70px_-36px_oklch(0.845_0.138_205/55%)]',
-          hero ? 'px-4 pt-4 pb-3 sm:px-5 sm:pt-5' : 'px-3.5 py-2.5',
+          'group/composer relative rounded-xl border border-white/12 bg-[#070709] transition-colors duration-150 focus-within:border-white/30',
+          listening && 'border-positive/60',
+          hero ? 'px-4 pt-3.5 pb-3' : 'px-3.5 py-2.5',
         )}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-8 -top-px h-px bg-linear-to-r from-transparent via-accent/70 to-transparent opacity-70"
-        />
         {hero ? (
-          <div className="flex items-center justify-between gap-3 pb-2.5">
-            <Eyebrow className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2 mb-2">
+            <Eyebrow className="flex items-center gap-2 text-zinc-400">
               <span
                 aria-hidden="true"
-                className={cn(
-                  'size-1.5 rounded-full bg-accent shadow-[0_0_10px_0_var(--accent)]',
-                  listening && 'animate-pulse',
-                )}
+                className={cn('size-1.5 rounded-full bg-positive', listening && 'animate-pulse')}
               />
               Universal command
             </Eyebrow>
-            <span className="hidden font-mono text-[10px] tracking-[0.14em] text-muted-foreground/80 uppercase sm:inline">
+            <span className="hidden font-mono text-[10px] tracking-[0.1em] text-zinc-500 uppercase sm:inline">
               Text · Voice · 6 languages
             </span>
           </div>
@@ -306,7 +299,7 @@ export function CommandComposer({
                 setVoiceNote(null)
                 textareaRef.current?.focus()
               }}
-              className="cursor-pointer rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-md transition-colors outline-none hover:border-accent/40 hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="cursor-pointer rounded-md border border-white/10 bg-[#141418] px-2.5 py-1 text-xs text-zinc-400 transition-colors outline-none hover:border-white/25 hover:bg-[#1c1c22] hover:text-white focus-visible:ring-2 focus-visible:ring-ring"
             >
               {suggestion.label}
             </button>

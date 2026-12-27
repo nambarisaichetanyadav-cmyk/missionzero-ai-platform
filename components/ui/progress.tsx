@@ -23,7 +23,7 @@ export function Progress({
       aria-valuenow={pct}
       aria-label={label}
       className={cn(
-        'h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06] shadow-[inset_0_1px_2px_0_oklch(0_0_0/50%)]',
+        'h-1 w-full overflow-hidden rounded-full bg-white/[0.08]',
         className,
       )}
     >
@@ -34,7 +34,6 @@ export function Progress({
         )}
         style={{
           transform: `scaleX(${pct / 100})`,
-          boxShadow: '0 0 14px 0 oklch(0.75 0.15 240 / 55%)',
         }}
       />
     </div>

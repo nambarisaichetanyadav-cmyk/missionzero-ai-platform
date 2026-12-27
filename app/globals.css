@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', monospace;
 
   --color-sidebar-ring: var(--sidebar-ring);
@@ -165,45 +165,45 @@
 .dark {
   color-scheme: dark;
 
-  /* Deep obsidian midnight base with crisp electric cyan + royal violet optics */
-  --background: oklch(0.088 0.014 268);
-  --foreground: oklch(0.972 0.005 260);
-  --card: oklch(0.132 0.017 268);
-  --card-foreground: oklch(0.972 0.005 260);
-  --elevated: oklch(0.188 0.02 270);
-  --popover: oklch(0.148 0.018 268);
-  --popover-foreground: oklch(0.972 0.005 260);
-  --primary: oklch(0.648 0.218 286);
-  --primary-foreground: oklch(0.99 0.003 260);
-  --secondary: oklch(0.2 0.02 270);
-  --secondary-foreground: oklch(0.972 0.005 260);
-  --muted: oklch(0.182 0.018 270);
-  --muted-foreground: oklch(0.768 0.016 258);
-  --accent: oklch(0.848 0.142 204);
-  --accent-foreground: oklch(0.14 0.022 240);
-  --positive: oklch(0.822 0.145 168);
-  --warning: oklch(0.842 0.138 80);
-  --destructive: oklch(0.68 0.205 18);
-  --border: oklch(1 0 0 / 8.5%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.82 0.135 206 / 70%);
+  /* Linear / Vercel Carbon: matte pitch-black, razor hairlines, crisp white, emerald & cyan */
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #0f0f12;
+  --card-foreground: #fafafa;
+  --elevated: #17171b;
+  --popover: #111114;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #09090b;
+  --secondary: #18181c;
+  --secondary-foreground: #f4f4f5;
+  --muted: #16161a;
+  --muted-foreground: #a1a1aa;
+  --accent: #22d3ee;
+  --accent-foreground: #082f49;
+  --positive: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: rgba(255, 255, 255, 0.085);
+  --input: rgba(255, 255, 255, 0.13);
+  --ring: rgba(255, 255, 255, 0.35);
 
-  --chart-1: oklch(0.848 0.142 204);
-  --chart-2: oklch(0.668 0.212 286);
-  --chart-3: oklch(0.822 0.145 168);
-  --chart-4: oklch(0.842 0.138 80);
-  --chart-5: oklch(0.68 0.205 18);
+  --chart-1: #22d3ee;
+  --chart-2: #52525b;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #f87171;
 
-  --radius: 0.95rem;
+  --radius: 0.75rem;
 
-  --sidebar: oklch(0.106 0.016 268);
-  --sidebar-foreground: oklch(0.972 0.005 260);
-  --sidebar-primary: oklch(0.648 0.218 286);
-  --sidebar-primary-foreground: oklch(0.99 0.003 260);
-  --sidebar-accent: oklch(0.19 0.02 270);
-  --sidebar-accent-foreground: oklch(0.972 0.005 260);
-  --sidebar-border: oklch(1 0 0 / 7.5%);
-  --sidebar-ring: oklch(0.82 0.135 206 / 70%);
+  --sidebar: #0b0b0e;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #18181d;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.075);
+  --sidebar-ring: rgba(255, 255, 255, 0.3);
 }
 
 @layer base {
@@ -213,17 +213,16 @@
 
   html {
     @apply bg-background;
-    scrollbar-color: oklch(1 0 0 / 14%) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
     scrollbar-width: thin;
   }
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    /* Matte carbon base with only a barely-there overhead studio sheen — zero purple haze */
     background-image:
-      radial-gradient(1280px 760px at 86% -14%, oklch(0.56 0.16 220 / 18%), transparent 60%),
-      radial-gradient(1080px 680px at 2% -8%, oklch(0.52 0.22 286 / 22%), transparent 58%),
-      radial-gradient(960px 620px at 52% 114%, oklch(0.46 0.15 245 / 14%), transparent 68%),
-      radial-gradient(720px 420px at 18% 58%, oklch(0.48 0.12 204 / 6%), transparent 72%);
+      radial-gradient(920px 420px at 50% -12%, rgba(255, 255, 255, 0.055), transparent 65%),
+      radial-gradient(640px 360px at 85% 0%, rgba(16, 185, 129, 0.045), transparent 60%);
     background-attachment: fixed;
   }
 
@@ -247,8 +246,8 @@
   }
 
   ::selection {
-    background: oklch(0.845 0.138 205 / 32%);
-    color: var(--foreground);
+    background: rgba(34, 211, 238, 0.25);
+    color: #fafafa;
   }
 
   button,
@@ -268,82 +267,70 @@
   }
 }
 
-/* Frosted obsidian glass surface: layered sheen, crisp specular rim and deep ambient shadow */
+/* Matte Carbon surface: crisp 1px zinc hairline, flat precision elevation, zero blue/purple fog */
 @utility glass {
-  border: 1px solid oklch(1 0 0 / 8.5%);
-  background:
-    linear-gradient(162deg, oklch(1 0 0 / 5.5%) 0%, oklch(0.15 0.017 268 / 72%) 42%, oklch(0.12 0.016 266 / 84%) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: #0f0f12;
   box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 10%),
-    inset 0 -1px 0 0 oklch(0 0 0 / 42%),
-    0 32px 84px -44px oklch(0 0 0 / 95%);
-  backdrop-filter: blur(26px) saturate(145%);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.045),
+    0 16px 40px -28px rgba(0, 0, 0, 0.85);
 }
 
-/* Lighter recessed glass for nested cards, composers and readouts */
+/* Recessed inner card surface for bento modules, inputs and nested panels */
 @utility glass-inset {
-  border: 1px solid oklch(1 0 0 / 7.5%);
-  background: linear-gradient(165deg, oklch(1 0 0 / 4%) 0%, oklch(0.105 0.015 268 / 62%) 100%);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 6.5%),
-    inset 0 0 0 1px oklch(0 0 0 / 18%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: #09090c;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
 }
 
 @utility glass-chrome {
-  border-bottom: 1px solid oklch(1 0 0 / 7.5%);
-  background: oklch(0.095 0.015 268 / 76%);
-  box-shadow: 0 10px 30px -24px oklch(0 0 0 / 90%);
-  backdrop-filter: blur(26px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  background: rgba(9, 9, 11, 0.86);
+  backdrop-filter: blur(18px) saturate(120%);
 }
 
-/* Delicate architectural corner hairline marks for flagship HUD frames */
+/* Subtle architectural corner ticks in crisp neutral + emerald */
 @utility hud-corners {
   background-image:
-    linear-gradient(to right, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
-    linear-gradient(to left, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.848 0.142 204 / 45%) 1px, transparent 1px),
-    linear-gradient(to right, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
-    linear-gradient(to top, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
-    linear-gradient(to left, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px),
-    linear-gradient(to top, oklch(0.648 0.218 286 / 45%) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.24) 1px, transparent 1px),
+    linear-gradient(to left, rgba(255, 255, 255, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.24) 1px, transparent 1px),
+    linear-gradient(to right, rgba(52, 211, 153, 0.45) 1px, transparent 1px),
+    linear-gradient(to top, rgba(52, 211, 153, 0.45) 1px, transparent 1px),
+    linear-gradient(to left, rgba(52, 211, 153, 0.45) 1px, transparent 1px),
+    linear-gradient(to top, rgba(52, 211, 153, 0.45) 1px, transparent 1px);
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
   background-repeat: no-repeat;
-  background-size: 16px 1px, 1px 16px, 16px 1px, 1px 16px, 16px 1px, 1px 16px, 16px 1px, 1px 16px;
+  background-size: 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px, 14px 1px, 1px 14px;
 }
 
-/* Subtle dot/grid background for command surfaces */
+/* Precision micro-dot grid (Linear / Vercel signature background) */
 @utility hud-grid {
-  background-image:
-    linear-gradient(to right, oklch(1 0 0 / 3.2%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(1 0 0 / 3.2%) 1px, transparent 1px);
-  background-size: 44px 44px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.095) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* Tactile fine grain texture layered subtly behind chrome */
+/* Tactile fine grain texture */
 @utility grain-overlay {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
-  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
+  opacity: 0.022;
 }
 
 @utility hairline {
-  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 8%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.055);
 }
 
 @utility text-fade {
-  /* Keep this as background-image: a shorthand would reset background-clip to border-box */
-  background-image: linear-gradient(180deg, oklch(0.99 0.003 260) 18%, oklch(0.8 0.035 236) 118%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #fafafa;
 }
 
 @utility glow-accent {
-  text-shadow: 0 0 24px oklch(0.845 0.138 205 / 45%);
+  text-shadow: none;
 }
 
 @utility glow-primary {
-  text-shadow: 0 0 26px oklch(0.635 0.215 288 / 55%);
+  text-shadow: none;
 }
 
 @utility nums {

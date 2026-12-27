@@ -99,37 +99,33 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
 
   return (
     <div className="space-y-5">
-      {/* Command deck: obsidian hero prompt + framed 3D intelligence core */}
-      <section className="glass relative overflow-hidden rounded-3xl before:pointer-events-none before:absolute before:inset-x-10 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:via-accent/45 before:to-transparent animate-rise">
+      {/* Linear / Vercel Carbon Command Hero */}
+      <section className="relative overflow-hidden rounded-xl border border-white/[0.09] bg-[#0d0d10] animate-rise">
         <div
           aria-hidden="true"
-          className="hud-grid pointer-events-none absolute inset-0 opacity-65 [mask-image:radial-gradient(110%_100%_at_0%_0%,black,transparent_68%)]"
+          className="hud-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(90%_85%_at_0%_0%,black,transparent_70%)]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-36 -left-24 size-[26rem] rounded-full bg-[radial-gradient(circle,var(--primary),transparent_68%)] opacity-22 blur-3xl"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -bottom-32 size-[24rem] rounded-full bg-[radial-gradient(circle,var(--accent),transparent_70%)] opacity-12 blur-3xl"
+          className="pointer-events-none absolute -top-24 right-1/3 h-48 w-96 rounded-full bg-positive/[0.06] blur-3xl"
         />
 
-        <div className="relative grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:gap-8 lg:p-9">
-          <div className="min-w-0 space-y-6">
-            <div className="space-y-3.5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/11 bg-white/[0.04] px-3 py-1 shadow-[inset_0_1px_0_0_oklch(1_0_0/10%)] backdrop-blur-md">
+        <div className="relative grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-7">
+          <div className="min-w-0 space-y-5">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-2 rounded-md border border-white/10 bg-zinc-900/90 px-2.5 py-1">
                 <span className="relative flex size-1.5" aria-hidden="true">
-                  <span className="absolute inline-flex size-full animate-ping-soft rounded-full bg-accent" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-accent" />
+                  <span className="absolute inline-flex size-full animate-ping-soft rounded-full bg-positive" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-positive" />
                 </span>
-                <Eyebrow className="text-foreground/85">Mission control · {todayLabel}</Eyebrow>
+                <Eyebrow className="text-zinc-300">Command deck · {todayLabel}</Eyebrow>
               </span>
-              <h1 className="text-fade text-[2.15rem] font-medium tracking-[-0.03em] text-balance sm:text-[3.25rem] sm:leading-[1.03]">
+              <h1 className="text-[2rem] font-semibold tracking-[-0.04em] text-white text-balance sm:text-[2.85rem] sm:leading-[1.04]">
                 Welcome back, {displayFirstName}.
               </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty sm:text-[0.98rem]">
-                Don&apos;t just plan your day. Give MissionZero an instruction and its agents plan, research, create and
-                verify a finished deliverable.
+              <p className="max-w-xl text-sm leading-relaxed text-zinc-400 text-pretty">
+                Give MissionZero an instruction and specialized agents plan, research, create, and verify a finished
+                deliverable.
               </p>
             </div>
             <CommandComposer
@@ -144,25 +140,31 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
             />
           </div>
 
-          <div className="glass-inset hud-corners relative min-h-[300px] overflow-hidden rounded-2xl sm:min-h-[348px]">
+          <div className="hud-corners relative min-h-[290px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#070709] sm:min-h-[330px]">
             <IntelligenceCore active={coreActive} className="absolute inset-0" />
 
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 sm:p-5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 border-b border-white/[0.06] bg-[#070709]/80 p-3.5 backdrop-blur-md">
               <div className="min-w-0">
-                <Eyebrow className="block text-accent/85">Intelligence core</Eyebrow>
-                <p className="mt-1 text-sm leading-snug font-medium text-balance">
+                <Eyebrow className="block text-zinc-400">Intelligence core</Eyebrow>
+                <p className="mt-0.5 text-[13px] leading-snug font-medium text-white text-balance">
                   {coreActive ? 'Orchestrating a live mission' : 'Standing by for your next instruction'}
                 </p>
               </div>
-              <Badge tone={coreActive ? 'accent' : 'positive'} dot pulse={coreActive} className="shrink-0">
+              <Badge tone={coreActive ? 'accent' : 'positive'} dot pulse={coreActive} className="shrink-0 rounded-md">
                 {coreActive ? 'Active' : 'Online'}
               </Badge>
             </div>
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-3 gap-3 border-t border-white/[0.07] bg-background/55 p-4 backdrop-blur-lg sm:p-5">
-              <CoreReadout label="Active agents" value={`${activeAgents}/${onlineAgents}`} />
-              <CoreReadout label="In flight" value={String(executing)} />
-              <CoreReadout label="Documents" value={String(files.length)} />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-3 divide-x divide-white/[0.07] border-t border-white/[0.07] bg-[#070709]/85 backdrop-blur-md">
+              <div className="px-3.5 py-3">
+                <CoreReadout label="Active agents" value={`${activeAgents}/${onlineAgents}`} />
+              </div>
+              <div className="px-3.5 py-3">
+                <CoreReadout label="In flight" value={String(executing)} />
+              </div>
+              <div className="px-3.5 py-3">
+                <CoreReadout label="Documents" value={String(files.length)} />
+              </div>
             </div>
           </div>
         </div>

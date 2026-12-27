@@ -17,19 +17,16 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-4 pb-6 animate-rise',
+        'mb-5 flex flex-col gap-4 border-b border-white/[0.075] pb-5 animate-rise',
         align === 'end' ? 'sm:flex-row sm:items-end sm:justify-between' : 'sm:flex-row sm:items-start sm:justify-between',
       )}
     >
-      <div className="max-w-2xl space-y-2">
-        <span className="flex items-center gap-2.5">
-          <span aria-hidden="true" className="h-[1.5px] w-6 rounded-full bg-linear-to-r from-accent to-primary/40" />
-          <Eyebrow className="block text-accent/90">{eyebrow}</Eyebrow>
-        </span>
-        <h1 className="text-fade text-[1.85rem] font-medium tracking-[-0.025em] text-balance sm:text-[2.45rem] sm:leading-[1.06]">
+      <div className="max-w-2xl space-y-1.5">
+        <Eyebrow className="block text-[10px] tracking-[0.16em] text-zinc-400">{eyebrow}</Eyebrow>
+        <h1 className="text-[1.75rem] font-semibold tracking-[-0.035em] text-white text-balance sm:text-[2.1rem] sm:leading-[1.1]">
           {title}
         </h1>
-        <p className="text-sm leading-relaxed text-muted-foreground text-pretty sm:text-[0.92rem]">{description}</p>
+        <p className="text-[13.5px] leading-relaxed text-zinc-400 text-pretty">{description}</p>
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

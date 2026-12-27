@@ -37,30 +37,19 @@ function CollaboratorTile({
   return (
     <div
       className={cn(
-        'relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-background/45 p-3.5 transition-colors sm:p-4',
-        configured
-          ? tone === 'accent'
-            ? 'border-white/10 hover:border-accent/35'
-            : 'border-white/10 hover:border-primary/35'
-          : 'border-dashed border-border',
+        'relative flex min-w-0 flex-col rounded-lg border bg-[#09090c] p-3.5 transition-colors sm:p-4',
+        configured ? 'border-white/10 hover:border-white/20' : 'border-dashed border-white/15',
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute inset-x-4 top-0 h-px bg-linear-to-r from-transparent to-transparent',
-          configured ? (tone === 'accent' ? 'via-accent/55' : 'via-primary/55') : 'via-white/10',
-        )}
-      />
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
             className={cn(
-              'inline-flex size-8 shrink-0 items-center justify-center rounded-lg border',
+              'inline-flex size-8 shrink-0 items-center justify-center rounded-md border',
               tone === 'accent'
-                ? 'border-accent/25 bg-accent/10 text-accent'
-                : 'border-primary/25 bg-primary/10 text-primary',
+                ? 'border-accent/30 bg-accent/10 text-accent'
+                : 'border-positive/30 bg-positive/10 text-positive',
             )}
           >
             <Icon className="size-4" />
@@ -127,10 +116,6 @@ export function CollaborationPanel() {
 
   return (
     <Panel className="relative overflow-hidden p-5 sm:p-6 animate-rise" style={{ animationDelay: '45ms' }}>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-accent/70 to-transparent"
-      />
       <PanelHeading
         eyebrow="AI collaboration"
         title="Gemini drafts every step, Sarvam finalises it"

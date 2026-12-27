@@ -20,11 +20,11 @@ export function QuickActions() {
             <li key={action.id}>
               <Link
                 href={`/workspace?prompt=${encodeURIComponent(action.prompt)}`}
-                className="group glass-inset flex h-full items-start gap-3 rounded-xl p-3.5 transition-all duration-200 outline-none hover:-translate-y-0.5 hover:border-accent/35 hover:bg-white/[0.045] hover:shadow-[0_18px_40px_-28px_oklch(0.848_0.142_204/65%)] focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex h-full items-start gap-3 rounded-lg border border-white/[0.08] bg-[#09090c] p-3 transition-colors duration-150 outline-none hover:border-white/22 hover:bg-[#141418] focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   aria-hidden="true"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-elevated/70 text-muted-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/8%)] transition-colors group-hover:border-accent/40 group-hover:bg-accent/10 group-hover:text-accent"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#141418] text-zinc-400 transition-colors group-hover:border-white/25 group-hover:text-white"
                 >
                   <Icon className="size-4" />
                 </span>

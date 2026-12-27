@@ -32,12 +32,8 @@ export function LiveMissionCard() {
     if (latestRun) {
       const active = !isTerminalStage(latestRun.status)
       return (
-        <Panel className="relative flex h-full flex-col justify-between gap-6 overflow-hidden p-5 sm:p-6">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-[radial-gradient(circle,var(--primary),transparent_70%)] opacity-20 blur-2xl"
-          />
-          <div className="relative space-y-4">
+        <Panel className="relative flex h-full flex-col justify-between gap-6 p-5 sm:p-6">
+          <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <Eyebrow>{active ? 'Mission in flight' : 'Latest mission'}</Eyebrow>
               <Badge tone={RUN_STAGE_TONE[latestRun.status]} dot pulse={active}>
@@ -83,12 +79,8 @@ export function LiveMissionCard() {
     }
 
     return (
-      <Panel className="relative flex h-full flex-col justify-between gap-6 overflow-hidden p-5 sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-[radial-gradient(circle,var(--accent),transparent_70%)] opacity-15 blur-2xl"
-        />
-        <div className="relative space-y-3">
+      <Panel className="relative flex h-full flex-col justify-between gap-6 p-5 sm:p-6">
+        <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <Eyebrow>Latest mission</Eyebrow>
             <Badge tone="neutral" dot>
@@ -124,12 +116,8 @@ export function LiveMissionCard() {
   const activeStep = getActiveStep(mission)
 
   return (
-    <Panel className="relative flex h-full flex-col justify-between gap-6 overflow-hidden p-5 sm:p-6">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-[radial-gradient(circle,var(--primary),transparent_70%)] opacity-20 blur-2xl"
-      />
-      <div className="relative space-y-4">
+    <Panel className="relative flex h-full flex-col justify-between gap-6 p-5 sm:p-6">
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <Eyebrow>Mission in flight</Eyebrow>
           <Badge tone={missionStatusTone[mission.status]} dot pulse={mission.status === 'running'}>
