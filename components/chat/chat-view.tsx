@@ -119,7 +119,8 @@ async function convertBlobToWav(blob: Blob): Promise<Blob> {
         })()
 
     const ratio = decoded.sampleRate / targetRate
-    const outLength = Math.max(1, Math.round(mono.length / ratio))
+    const maxSamples = targetRate * 29 // Stay strictly under Sarvam REST STT's 30-second limit.
+    const outLength = Math.max(1, Math.min(maxSamples, Math.round(mono.length / ratio)))
     const pcm = new Int16Array(outLength)
     for (let i = 0; i < outLength; i += 1) {
       const idx = Math.min(mono.length - 1, Math.floor(i * ratio))
@@ -222,10 +223,12 @@ export function ChatView() {
 
   // Sarvam Voice (STT recording)
   const [recording, setRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
   const [transcribing, setTranscribing] = useState(false)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<BlobPart[]>([])
+  const recordTimerRef = useRef<number | null>(null)
 
   // Sarvam Voice (TTS playback + in-memory cache + chunked fast start)
   const [speakingId, setSpeakingId] = useState<string | null>(null)
@@ -295,6 +298,10 @@ export function ChatView() {
 
   useEffect(() => {
     return () => {
+      if (recordTimerRef.current !== null) {
+        window.clearInterval(recordTimerRef.current)
+        recordTimerRef.current = null
+      }
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current = null
@@ -448,10 +455,15 @@ export function ChatView() {
       }
 
       recorder.onstop = () => {
+        if (recordTimerRef.current !== null) {
+          window.clearInterval(recordTimerRef.current)
+          recordTimerRef.current = null
+        }
         stream.getTracks().forEach((track) => track.stop())
         streamRef.current = null
         recorderRef.current = null
         setRecording(false)
+        setRecordingSeconds(0)
 
         const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' })
         chunksRef.current = []
@@ -464,6 +476,15 @@ export function ChatView() {
 
       recorder.start()
       setRecording(true)
+      setRecordingSeconds(0)
+      const startedAt = Date.now()
+      recordTimerRef.current = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000)
+        setRecordingSeconds(elapsed)
+        if (elapsed >= 28 && recorder.state === 'recording') {
+          recorder.stop()
+        }
+      }, 250)
     } catch {
       setSendError('Microphone access was denied. Allow microphone permission in your browser and try again.')
     }
@@ -1064,7 +1085,7 @@ export function ChatView() {
                   onKeyDown={handleKeyDown}
                   placeholder={
                     recording
-                      ? 'Listening… tap Stop when finished speaking'
+                      ? `Listening… ${recordingSeconds}s / 28s (tap Stop when finished)`
                       : transcribing
                         ? 'Transcribing with Sarvam Voice…'
                         : 'Message MissionZero Chat… (Enter to send, Shift+Enter for new line)'
