@@ -239,6 +239,18 @@ export function ChatView() {
 
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const prefilledPromptRef = useRef(false)
+
+  useEffect(() => {
+    if (prefilledPromptRef.current) return
+    prefilledPromptRef.current = true
+    const params = new URLSearchParams(window.location.search)
+    const promptParam = params.get('prompt')?.trim()
+    if (promptParam) {
+      setInput(promptParam.slice(0, 4000))
+      textareaRef.current?.focus()
+    }
+  }, [])
 
   const { data: statusData } = useSWR<IntegrationStatus>(
     isLoaded && userId ? '/api/system/status' : null,

@@ -7,6 +7,7 @@ import useSWR from 'swr'
 import { ArrowUpRight, CheckCheck, FileText, Gauge, LoaderCircle, MessageSquareText } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { CollaborationPanel } from '@/components/dashboard/collaboration-panel'
+import { FocusSprintCard } from '@/components/dashboard/focus-sprint-card'
 import { LiveMissionCard } from '@/components/dashboard/live-mission-card'
 import { QuickActions } from '@/components/dashboard/quick-actions'
 import { useMissionState } from '@/components/providers/mission-provider'
@@ -171,6 +172,8 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
       </section>
 
       <CollaborationPanel />
+
+      <FocusSprintCard />
 
       <section aria-label="Key numbers" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
