@@ -15,10 +15,12 @@ let chatSchemaReady: Promise<void> | null = null
 export async function ensureChatSchema(): Promise<void> {
   if (!chatSchemaReady) {
     chatSchemaReady = (async () => {
-      // Fast path: 1 lightweight probe instead of 16 sequential DDL statements on every cold start.
+      // Fast path: 2 lightweight probes in parallel instead of 16 sequential DDL statements on every cold start.
       try {
-        await db.execute(sql`SELECT "id", "user_id", "title", "created_at", "updated_at" FROM "chat_threads" LIMIT 0`)
-        await db.execute(sql`SELECT "id", "thread_id", "user_id", "role", "content", "model", "created_at" FROM "chat_messages" LIMIT 0`)
+        await Promise.all([
+          db.execute(sql`SELECT "id", "user_id", "title", "created_at", "updated_at" FROM "chat_threads" LIMIT 0`),
+          db.execute(sql`SELECT "id", "thread_id", "user_id", "role", "content", "model", "created_at" FROM "chat_messages" LIMIT 0`),
+        ])
         return
       } catch {
         // Schema missing or outdated — fall through to idempotent self-heal below.
@@ -92,6 +94,7 @@ export interface ChatThreadSummary {
   title: string
   createdAt: string
   updatedAt: string
+  messageCount?: number
 }
 
 export interface ChatMessageDTO {
@@ -141,12 +144,24 @@ export function deriveThreadTitle(firstPrompt: string): string {
 export async function listChatThreads(userId: string, limit = 60): Promise<ChatThreadSummary[]> {
   await ensureChatSchema()
   const rows = await db
-    .select()
+    .select({
+      id: chatThreads.id,
+      title: chatThreads.title,
+      createdAt: chatThreads.createdAt,
+      updatedAt: chatThreads.updatedAt,
+      messageCount: sql<number>`COALESCE((SELECT count(*)::int FROM "chat_messages" m WHERE m."thread_id" = ${chatThreads.id} AND m."user_id" = ${userId}), 0)`,
+    })
     .from(chatThreads)
     .where(eq(chatThreads.userId, userId))
     .orderBy(desc(chatThreads.updatedAt))
     .limit(limit)
-  return rows.map(rowToThread)
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title || 'New chat',
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
+    messageCount: Number(row.messageCount ?? 0),
+  }))
 }
 
 export async function createChatThread(userId: string, title = 'New chat'): Promise<ChatThreadSummary> {

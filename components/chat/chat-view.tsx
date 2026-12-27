@@ -2,7 +2,7 @@
 
 import { useAuth } from '@clerk/nextjs'
 import { useEffect, useRef, useState } from 'react'
-import useSWR, { preload } from 'swr'
+import useSWR, { preload, useSWRConfig } from 'swr'
 import {
   ArrowUp,
   Check,
@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   Mic,
   PanelLeft,
+  RotateCw,
   Sparkles,
   Square,
   Trash2,
@@ -112,8 +113,11 @@ function splitSpeechChunks(text: string, firstMax = 320, nextMax = 750): string[
   return chunks.filter(Boolean)
 }
 
+const fetchChatThread = ([url]: readonly [string, string]) => apiGet<ThreadResponse>(url)
+
 export function ChatView() {
   const { userId, isLoaded } = useAuth()
+  const { mutate: globalMutate } = useSWRConfig()
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<ChatMessageDTO[]>([])
   const [sourcesByMessageId, setSourcesByMessageId] = useState<Record<string, ChatWebSource[]>>({})
@@ -161,31 +165,38 @@ export function ChatView() {
     shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
   })
 
-  const threadFetcher = ([url]: readonly [string, string]) => apiGet<ThreadResponse>(url)
-
   const threadKey =
     isLoaded && userId && activeThreadId ? ([`/api/chat/${activeThreadId}`, userId] as const) : null
   const {
     data: threadData,
     error: threadError,
     isLoading: threadLoading,
+    isValidating: threadValidating,
     mutate: mutateThread,
-  } = useSWR<ThreadResponse>(threadKey, threadFetcher, {
+  } = useSWR<ThreadResponse>(threadKey, fetchChatThread, {
     revalidateOnFocus: false,
-    revalidateIfStale: false,
-    dedupingInterval: 60_000,
+    revalidateIfStale: true,
+    dedupingInterval: 10_000,
     shouldRetryOnError: (err) =>
       !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403 && err.status !== 404),
   })
 
   function prefetchThread(id: string) {
     if (!userId) return
-    void preload([`/api/chat/${id}`, userId] as const, threadFetcher)
+    void preload([`/api/chat/${id}`, userId] as const, fetchChatThread).catch(() => {})
   }
 
   const threads = threadsData?.threads ?? []
-  const savedMessages = activeThreadId && threadData?.thread?.id === activeThreadId ? threadData.thread.messages : []
+  const activeThreadLoaded = Boolean(activeThreadId && threadData?.thread?.id === activeThreadId)
+  const activeThreadTitle =
+    (activeThreadLoaded ? threadData?.thread?.title : null) ??
+    threads.find((thread) => thread.id === activeThreadId)?.title ??
+    'Saved chat'
+  const savedMessages = activeThreadLoaded ? (threadData?.thread?.messages ?? []) : []
   const messages = optimisticMessages.length > 0 ? optimisticMessages : savedMessages
+  const waitingForActiveThread = Boolean(
+    activeThreadId && !activeThreadLoaded && !threadError && optimisticMessages.length === 0 && !sending,
+  )
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -470,12 +481,17 @@ export function ChatView() {
       }
 
       const nextId = payload.threadId
-      setActiveThreadId(nextId)
-      if (payload.thread) {
-        await mutateThread({ ok: true, thread: payload.thread }, { revalidate: false })
+      const targetKey = userId ? ([`/api/chat/${nextId}`, userId] as const) : null
+      if (payload.thread && targetKey) {
+        await globalMutate(targetKey, { ok: true, thread: payload.thread }, { revalidate: false })
       }
-      await mutateThreads()
-      setOptimisticMessages([])
+      setActiveThreadId(nextId)
+      void mutateThreads()
+      if (payload.thread && payload.thread.messages.length > 0) {
+        setOptimisticMessages([])
+      } else if (payload.userMessage && payload.assistantMessage) {
+        setOptimisticMessages([...messages, payload.userMessage, payload.assistantMessage])
+      }
     } catch (error) {
       setSendError(error instanceof Error ? error.message : 'The AI provider could not answer right now.')
       setOptimisticMessages(savedMessages)
@@ -603,6 +619,11 @@ export function ChatView() {
                         </span>
                         <span className="mt-0.5 block pl-5 font-mono text-[9.5px] text-muted-foreground/80">
                           <TimeAgo iso={thread.updatedAt} />
+                          {typeof thread.messageCount === 'number'
+                            ? thread.messageCount === 0
+                              ? ' · empty'
+                              : ` · ${thread.messageCount} msg`
+                            : null}
                         </span>
                       </button>
                       <button
@@ -663,7 +684,7 @@ export function ChatView() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            {messages.length === 0 && !threadLoading && !sending ? (
+            {messages.length === 0 && !activeThreadId && !sending ? (
               <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-8 text-center">
                 <span className="inline-flex size-14 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 shadow-[0_0_40px_-12px_var(--accent)]">
                   <Sparkles className="size-6 text-accent" />
@@ -690,10 +711,52 @@ export function ChatView() {
                   ))}
                 </div>
               </div>
-            ) : threadLoading && messages.length === 0 ? (
+            ) : waitingForActiveThread || (threadLoading && messages.length === 0) ? (
               <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin text-accent" />
                 Loading conversation…
+              </div>
+            ) : activeThreadId && threadError && messages.length === 0 ? (
+              <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-4 py-8 text-center">
+                <Notice tone="warning" icon={<CircleAlert />}>
+                  {threadError.message}
+                </Notice>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button variant="glass" size="sm" onClick={() => void mutateThread()} disabled={threadValidating}>
+                    <RotateCw className={cn(threadValidating && 'animate-spin')} />
+                    Retry
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={startNewChat}>
+                    Start new chat
+                  </Button>
+                </div>
+              </div>
+            ) : activeThreadId && activeThreadLoaded && messages.length === 0 && !sending ? (
+              <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-3 py-8 text-center">
+                <span className="inline-flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                  <MessageSquareText className="size-5 text-muted-foreground" />
+                </span>
+                <div className="space-y-1">
+                  <h2 className="text-base font-medium text-foreground">{activeThreadTitle}</h2>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    No saved messages were found in this chat. It was likely created before message saving was fixed.
+                    Send a message below to continue it, or delete it.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <Button
+                    variant="glass"
+                    size="sm"
+                    onClick={() => void handleDelete(activeThreadId)}
+                    disabled={deletingId === activeThreadId}
+                  >
+                    <Trash2 />
+                    Delete empty chat
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={startNewChat}>
+                    New chat
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-5">

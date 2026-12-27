@@ -5,6 +5,7 @@ import {
   appendChatMessage,
   CHAT_ID_PATTERN,
   createChatThread,
+  deleteChatThread,
   deriveThreadTitle,
   listChatThreads,
   loadChatThread,
@@ -328,10 +329,12 @@ export async function POST(request: Request) {
     )
   }
 
+  let createdNewThread = false
   try {
     if (!threadId) {
       const created = await createChatThread(userId, deriveThreadTitle(message))
       threadId = created.id
+      createdNewThread = true
       isFirstMessage = true
     }
     const userMessage = await appendChatMessage({
@@ -354,6 +357,11 @@ export async function POST(request: Request) {
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
+    // Avoid leaving behind an empty orphan thread if message persistence failed.
+    if (createdNewThread && threadId) {
+      await deleteChatThread(threadId, userId).catch(() => false)
+      threadId = null
+    }
     const record = (error && typeof error === 'object' ? error : {}) as {
       code?: unknown
       cause?: { code?: unknown; message?: unknown }
