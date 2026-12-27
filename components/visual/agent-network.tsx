@@ -93,7 +93,7 @@ export function AgentNetwork({
     <div ref={containerRef} className={cn('relative isolate overflow-hidden', className)}>
       <div aria-hidden="true" className="absolute inset-0">
         <div className="hud-grid pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(75%_75%_at_50%_45%,black,transparent_78%)]" />
-        <span className="pointer-events-none absolute top-1/2 left-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--primary)_0%,transparent_70%)] opacity-15 blur-2xl" />
+        <span className="pointer-events-none absolute top-1/2 left-1/2 size-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(52,211,153,0.12)_0%,transparent_70%)] blur-2xl" />
         {showScene ? (
           <SceneBoundary fallback={fallback}>
             <NetworkScene nodes={nodes} paused={!inView} labelRefs={labelRefs as NetworkLabelRefs} />
@@ -115,7 +115,7 @@ export function AgentNetwork({
                   style={{ opacity: 0 }}
                   className="absolute top-0 left-0 will-change-transform"
                 >
-                  <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-background/70 px-2.5 py-1 whitespace-nowrap backdrop-blur-md">
+                  <div className="flex items-center gap-1.5 rounded-md border border-white/12 bg-[#09090c]/88 px-2 py-0.5 whitespace-nowrap backdrop-blur-md">
                     <span className="relative flex size-1.5">
                       {node.state === 'executing' ? (
                         <span
