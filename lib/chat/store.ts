@@ -46,6 +46,27 @@ export async function ensureChatSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "content" text DEFAULT '' NOT NULL`)
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "model" text`)
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL`)
+      // Relax NOT NULL on any legacy columns (e.g. old `conversation_id`) without deleting data.
+      await db.execute(sql`
+        DO $$
+        DECLARE
+          rec record;
+        BEGIN
+          FOR rec IN
+            SELECT table_name, column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND is_nullable = 'NO'
+              AND (
+                (table_name = 'chat_threads' AND column_name NOT IN ('id', 'user_id', 'title', 'created_at', 'updated_at'))
+                OR
+                (table_name = 'chat_messages' AND column_name NOT IN ('id', 'thread_id', 'user_id', 'role', 'content', 'model', 'created_at'))
+              )
+          LOOP
+            EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN %I DROP NOT NULL', 'public', rec.table_name, rec.column_name);
+          END LOOP;
+        END $$;
+      `)
       // Create indexes only after all columns exist.
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_threads_user_updated_idx" ON "chat_threads" ("user_id", "updated_at" DESC)`)
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_messages_thread_created_idx" ON "chat_messages" ("thread_id", "created_at" ASC)`)
