@@ -2,6 +2,70 @@ import { sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+/**
+ * Per-instance emergency fallback limit applied ONLY when Neon PostgreSQL is
+ * temporarily unreachable. Note: this fallback is scoped to a single serverless
+ * function instance and is NOT globally shared across instances.
+ */
+export const FALLBACK_LIMIT = 5
+export const FALLBACK_WINDOW_SEC = 60
+const MAX_FALLBACK_KEYS = 2_000
+
+interface FallbackBucket {
+  count: number
+  resetAtMs: number
+}
+
+const fallbackBuckets = new Map<string, FallbackBucket>()
+
+function pruneFallbackBuckets(nowMs: number): void {
+  if (fallbackBuckets.size === 0) return
+  for (const [k, bucket] of fallbackBuckets) {
+    if (bucket.resetAtMs <= nowMs) {
+      fallbackBuckets.delete(k)
+    }
+  }
+  // Hard cap prevents unbounded memory growth under a DB outage flood.
+  while (fallbackBuckets.size > MAX_FALLBACK_KEYS) {
+    const oldestKey = fallbackBuckets.keys().next().value
+    if (oldestKey === undefined) break
+    fallbackBuckets.delete(oldestKey)
+  }
+}
+
+/**
+ * Pure per-instance in-memory fallback limiter used when Postgres is unavailable.
+ * Caps each user + endpoint bucket to 5 requests per 60 seconds per instance.
+ */
+export function checkMemoryFallback(key: string, nowMs = Date.now()): RateLimitResult {
+  pruneFallbackBuckets(nowMs)
+  const existing = fallbackBuckets.get(key)
+  if (!existing || existing.resetAtMs <= nowMs) {
+    const resetAtMs = nowMs + FALLBACK_WINDOW_SEC * 1000
+    fallbackBuckets.set(key, { count: 1, resetAtMs })
+    return {
+      allowed: true,
+      limit: FALLBACK_LIMIT,
+      remaining: Math.max(0, FALLBACK_LIMIT - 1),
+      retryAfterSec: FALLBACK_WINDOW_SEC,
+    }
+  }
+
+  existing.count += 1
+  const retryAfterSec = Math.max(1, Math.ceil((existing.resetAtMs - nowMs) / 1000))
+  return {
+    allowed: existing.count <= FALLBACK_LIMIT,
+    limit: FALLBACK_LIMIT,
+    remaining: Math.max(0, FALLBACK_LIMIT - existing.count),
+    retryAfterSec,
+  }
+}
+
+/** Clears in-memory fallback buckets (used by unit tests). */
+export function resetMemoryFallbackForTests(): void {
+  fallbackBuckets.clear()
+}
+
 let rateLimitSchemaReady: Promise<void> | null = null
 
 function extractPgCode(error: unknown): string | null {
@@ -57,8 +121,11 @@ export interface RateLimitResult {
 /**
  * Atomic fixed-window rate limiter backed by Neon PostgreSQL so limits are
  * shared across all serverless function instances on Vercel.
- * Fails open if Postgres is temporarily unreachable so valid traffic is never
- * bricked by a transient database blip.
+ *
+ * When Neon PostgreSQL is temporarily unavailable, this falls back to a strict
+ * per-instance in-memory cap (5 requests / 60s per user + endpoint bucket).
+ * Because serverless instances do not share memory, the fallback is per-instance
+ * only — never globally shared — and never exposes database errors to callers.
  */
 export async function checkRateLimit(input: {
   bucket: string
@@ -112,13 +179,8 @@ export async function checkRateLimit(input: {
     }
   } catch (error) {
     const code = extractPgCode(error)
-    console.warn(`[missionzero] Rate limit check skipped (${code ?? 'db_error'}) — failing open.`)
-    return {
-      allowed: true,
-      limit: safeLimit,
-      remaining: safeLimit,
-      retryAfterSec: safeWindowSec,
-    }
+    console.warn(`[missionzero] Rate limit DB unavailable (${code ?? 'db_error'}) — using per-instance fallback (${FALLBACK_LIMIT}/${FALLBACK_WINDOW_SEC}s).`)
+    return checkMemoryFallback(key)
   }
 }
 

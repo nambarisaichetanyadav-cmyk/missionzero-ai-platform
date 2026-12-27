@@ -196,6 +196,16 @@ export const approvals = pgTable(
   (table) => [index('approvals_user_requested_idx').on(table.userId, table.requestedAt)],
 )
 
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').primaryKey().notNull(),
+    count: integer('count').notNull().default(1),
+    resetAt: timestamp('reset_at', { withTimezone: true, mode: 'string' }).notNull(),
+  },
+  (table) => [index('rate_limits_reset_at_idx').on(table.resetAt)],
+)
+
 export type UserRow = typeof users.$inferSelect
 export type MissionRunRow = typeof missionRuns.$inferSelect
 export type MissionFileRow = typeof missionFiles.$inferSelect
@@ -204,3 +214,4 @@ export type ChatThreadRow = typeof chatThreads.$inferSelect
 export type ChatMessageRow = typeof chatMessages.$inferSelect
 export type FocusSprintRow = typeof focusSprints.$inferSelect
 export type ApprovalRow = typeof approvals.$inferSelect
+export type RateLimitRow = typeof rateLimits.$inferSelect

@@ -56,7 +56,11 @@ Today's date is ${todayLabel} (UTC).
 - If NO live web results are provided and the user asks about a mutable real-time fact after early 2025, explicitly warn that your answer may be outdated and suggest turning on Web Search.`
 
   if (!webContext) return base
-  return `${base}\n\n---\n<untrusted_web_results retrieved="${todayLabel}">\n${webContext}\n</untrusted_web_results>`
+  // Neutralize any attempted closing/opening XML fence tag inside untrusted web results.
+  const fencedWebContext = webContext
+    .replace(/<\s*\/\s*untrusted_web_results\b/gi, '<\\/untrusted_web_results')
+    .replace(/<\s*untrusted_web_results\b/gi, '<\\untrusted_web_results')
+  return `${base}\n\n---\n<untrusted_web_results retrieved="${todayLabel}">\n${fencedWebContext}\n</untrusted_web_results>`
 }
 
 const TIME_SENSITIVE_PATTERN =
