@@ -96,7 +96,7 @@ async function notify(handler: ProgressHandler | undefined, update: WebResearchP
   try {
     await handler(update)
   } catch (error) {
-    console.warn('[v0] Research progress handler failed:', error instanceof Error ? error.message : error)
+    console.warn('[missionzero] Research progress handler failed:', error instanceof Error ? error.message : error)
   }
 }
 
@@ -151,7 +151,7 @@ export async function runWebResearch(input: WebResearchInput): Promise<WebResear
       } catch (error) {
         const failure =
           error instanceof WebResearchError ? error : new WebResearchError('upstream', 'The Tavily search failed.')
-        console.error(`[v0] Tavily search failed for "${query}" (${failure.code}): ${failure.message}`)
+        console.error(`[missionzero] Tavily search failed for "${query}" (${failure.code}): ${failure.message}`)
         await notify(input.onProgress, { type: 'query_finished', query, sourceCount: 0, failure: failure.message })
         return { query, results: [] as TavilyResult[], failure: failure.message, error: failure }
       }

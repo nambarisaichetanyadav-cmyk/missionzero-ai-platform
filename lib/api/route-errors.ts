@@ -19,7 +19,7 @@ function readError(error: unknown): { code: string | null; message: string } {
 
 export function logStorageError(context: string, error: unknown): void {
   const { code, message } = readError(error)
-  console.error(`[v0] ${context}:${code ? ` (${code})` : ''} ${message}`)
+  console.error(`[missionzero] ${context}:${code ? ` (${code})` : ''} ${message}`)
 }
 
 function isMissingSchemaError(error: unknown): boolean {

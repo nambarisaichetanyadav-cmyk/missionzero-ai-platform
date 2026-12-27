@@ -203,7 +203,7 @@ export async function failRunIfActive(runId: string, userId: string, code: strin
     ]
     await saveRun(record, userId)
   } catch (error) {
-    console.error('[v0] Could not persist run failure:', error instanceof Error ? error.message : error)
+    console.error('[missionzero] Could not persist run failure:', error instanceof Error ? error.message : error)
   }
 }
 

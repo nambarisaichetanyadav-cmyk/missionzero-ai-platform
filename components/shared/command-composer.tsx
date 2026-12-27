@@ -41,7 +41,7 @@ const SPEECH_LOCALES: Record<string, string> = {
 
 const VOICE_ERRORS: Record<string, string> = {
   'not-allowed': 'Microphone access was blocked. Allow it in your browser, or type the mission instead.',
-  'service-not-allowed': 'Speech capture is blocked by this browser. Type the mission instead — Sarvam AI speech will power this button later.',
+  'service-not-allowed': 'Browser speech capture is blocked here. Type the mission below, or use Sarvam Voice in MissionZero Chat.',
   'no-speech': 'No speech was detected. Try again or type the mission.',
   'audio-capture': 'No microphone was found on this device.',
   network: 'Speech capture needs a network speech service that is not reachable here. Type the mission instead.',
@@ -95,7 +95,7 @@ export function CommandComposer({
     if (!Recognition) {
       setVoiceNote({
         tone: 'error',
-        text: 'Voice capture is not available in this browser. Type the mission instead — Sarvam AI speech will power this button once connected.',
+        text: 'Browser speech capture is unavailable here. Type the mission below, or use Sarvam Voice in MissionZero Chat.',
       })
       return
     }

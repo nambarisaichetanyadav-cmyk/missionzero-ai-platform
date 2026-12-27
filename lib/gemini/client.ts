@@ -243,7 +243,7 @@ async function postGenerateContent(
       if (!(error instanceof GeminiError)) throw error
       lastError = error
       if (attempt === 2 || !isRetryableGeminiError(error)) throw error
-      console.warn(`[v0] Gemini AI request failed (${error.code}); retrying once inside the step budget`)
+      console.warn(`[missionzero] Gemini AI request failed (${error.code}); retrying once inside the step budget`)
       await new Promise((resolve) => setTimeout(resolve, 350))
     }
   }

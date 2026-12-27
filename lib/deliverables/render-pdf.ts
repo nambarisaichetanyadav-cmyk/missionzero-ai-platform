@@ -35,22 +35,38 @@ const SOFT = '#E9F4F7'
 const RULE = '#D5E0E6'
 const WHITE = '#FFFFFF'
 
-type FontSet = { body: string; bold: string }
+type FontSet = { body: string; bold: string; hasLatin: boolean }
 
 function fontDir(): string {
   return path.join(process.cwd(), 'lib', 'deliverables', 'fonts')
 }
 
-function detectScript(text: string): 'latin' | 'devanagari' | 'bengali' | 'tamil' | 'telugu' {
-  const counts: Record<'devanagari' | 'bengali' | 'tamil' | 'telugu', number> = {
+type IndicScript =
+  | 'devanagari'
+  | 'bengali'
+  | 'gurmukhi'
+  | 'gujarati'
+  | 'oriya'
+  | 'tamil'
+  | 'telugu'
+  | 'kannada'
+  | 'malayalam'
+
+function detectScript(text: string): 'latin' | IndicScript {
+  const counts: Record<IndicScript, number> = {
     devanagari: (text.match(/[\u0900-\u097F]/g) ?? []).length,
     bengali: (text.match(/[\u0980-\u09FF]/g) ?? []).length,
+    gurmukhi: (text.match(/[\u0A00-\u0A7F]/g) ?? []).length,
+    gujarati: (text.match(/[\u0A80-\u0AFF]/g) ?? []).length,
+    oriya: (text.match(/[\u0B00-\u0B7F]/g) ?? []).length,
     tamil: (text.match(/[\u0B80-\u0BFF]/g) ?? []).length,
     telugu: (text.match(/[\u0C00-\u0C7F]/g) ?? []).length,
+    kannada: (text.match(/[\u0C80-\u0CFF]/g) ?? []).length,
+    malayalam: (text.match(/[\u0D00-\u0D7F]/g) ?? []).length,
   }
-  let best: 'latin' | 'devanagari' | 'bengali' | 'tamil' | 'telugu' = 'latin'
+  let best: 'latin' | IndicScript = 'latin'
   let max = 0
-  for (const [script, count] of Object.entries(counts) as ['devanagari' | 'bengali' | 'tamil' | 'telugu', number][]) {
+  for (const [script, count] of Object.entries(counts) as [IndicScript, number][]) {
     if (count > max) {
       max = count
       best = script
@@ -61,22 +77,58 @@ function detectScript(text: string): 'latin' | 'devanagari' | 'bengali' | 'tamil
 
 function resolveFonts(doc: PDFKit.PDFDocument, text: string): FontSet {
   const script = detectScript(text)
-  const files: Record<Exclude<typeof script, 'latin'>, [string, string]> = {
-    devanagari: ['Hind-Regular.ttf', 'Hind-Bold.ttf'],
-    bengali: ['HindSiliguri-Regular.ttf', 'HindSiliguri-Bold.ttf'],
-    tamil: ['HindMadurai-Regular.ttf', 'HindMadurai-Bold.ttf'],
-    telugu: ['HindGuntur-Regular.ttf', 'HindGuntur-Bold.ttf'],
+  const files: Record<IndicScript, { regular: string; bold: string; hasLatin: boolean }> = {
+    devanagari: { regular: 'Hind-Regular.ttf', bold: 'Hind-Bold.ttf', hasLatin: true },
+    bengali: { regular: 'HindSiliguri-Regular.ttf', bold: 'HindSiliguri-Bold.ttf', hasLatin: true },
+    gurmukhi: { regular: 'NotoSansGurmukhi-Regular.ttf', bold: 'NotoSansGurmukhi-Bold.ttf', hasLatin: false },
+    gujarati: { regular: 'NotoSansGujarati-Regular.ttf', bold: 'NotoSansGujarati-Bold.ttf', hasLatin: false },
+    oriya: { regular: 'NotoSansOriya-Regular.ttf', bold: 'NotoSansOriya-Bold.ttf', hasLatin: false },
+    tamil: { regular: 'HindMadurai-Regular.ttf', bold: 'HindMadurai-Bold.ttf', hasLatin: true },
+    telugu: { regular: 'HindGuntur-Regular.ttf', bold: 'HindGuntur-Bold.ttf', hasLatin: true },
+    kannada: { regular: 'NotoSansKannada-Regular.ttf', bold: 'NotoSansKannada-Bold.ttf', hasLatin: false },
+    malayalam: { regular: 'NotoSansMalayalam-Regular.ttf', bold: 'NotoSansMalayalam-Bold.ttf', hasLatin: false },
   }
-  if (script === 'latin') return { body: 'Helvetica', bold: 'Helvetica-Bold' }
-  const [regularFile, boldFile] = files[script]
-  const regularPath = path.join(fontDir(), regularFile)
-  const boldPath = path.join(fontDir(), boldFile)
+  if (script === 'latin') return { body: 'Helvetica', bold: 'Helvetica-Bold', hasLatin: true }
+  const entry = files[script]
+  const regularPath = path.join(fontDir(), entry.regular)
+  const boldPath = path.join(fontDir(), entry.bold)
   if (!fs.existsSync(regularPath) || !fs.existsSync(boldPath)) {
-    return { body: 'Helvetica', bold: 'Helvetica-Bold' }
+    return { body: 'Helvetica', bold: 'Helvetica-Bold', hasLatin: true }
   }
   doc.registerFont('MZBody', regularPath)
   doc.registerFont('MZBold', boldPath)
-  return { body: 'MZBody', bold: 'MZBold' }
+  return { body: 'MZBody', bold: 'MZBold', hasLatin: entry.hasLatin }
+}
+
+const INDIC_RUN_SPLIT = /([\u0900-\u0DFF\u200C\u200D]+)/g
+
+function drawMixedText(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  x: number,
+  y: number,
+  options: PDFKit.Mixins.TextOptions,
+  fonts: FontSet,
+  bold: boolean,
+) {
+  const indicFont = bold ? fonts.bold : fonts.body
+  const latinFont = bold ? 'Helvetica-Bold' : 'Helvetica'
+  if (fonts.hasLatin || !/[\u0900-\u0DFF]/.test(text)) {
+    doc.font(fonts.hasLatin ? indicFont : latinFont).text(text, x, y, options)
+    return
+  }
+  const parts = text.split(INDIC_RUN_SPLIT).filter((part) => part.length > 0)
+  if (parts.length === 0) return
+  parts.forEach((part, index) => {
+    const isIndicRun = /[\u0900-\u0DFF]/.test(part)
+    const isLast = index === parts.length - 1
+    doc.font(isIndicRun ? indicFont : latinFont)
+    if (index === 0) {
+      doc.text(part, x, y, { ...options, continued: !isLast })
+    } else {
+      doc.text(part, { ...options, continued: !isLast })
+    }
+  })
 }
 
 function formatDateLabel(iso: string): string {
@@ -112,9 +164,12 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
     const fontSet = resolveFonts(doc, `${logicalText} ${ctx.missionTitle}`)
     fonts.body = fontSet.body
     fonts.bold = fontSet.bold
+    fonts.hasLatin = fontSet.hasLatin
     const isIndic = fontSet.body !== 'Helvetica'
     const bodyLineGap = isIndic ? 4.5 : 3
     const listLineGap = isIndic ? 3.5 : 2.5
+    const latinBody = fontSet.hasLatin ? fontSet.body : 'Helvetica'
+    const latinBold = fontSet.hasLatin ? fontSet.bold : 'Helvetica-Bold'
 
     let y = TOP
 
@@ -130,28 +185,31 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
     }
 
     // Document masthead
-    doc.font(fonts.bold).fontSize(7.5).fillColor(ACCENT)
+    doc.font(latinBold).fontSize(7.5).fillColor(ACCENT)
     doc.text('MISSIONZERO  ·  DELIVERABLE', LEFT, y, { lineBreak: false, characterSpacing: 1.1 })
     y += 16
 
     doc.font(fonts.bold).fontSize(22).fillColor(INK)
     const titleHeight = doc.heightOfString(title, { width: CONTENT_WIDTH, lineGap: 1 })
-    doc.text(title, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 })
+    drawMixedText(doc, title, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 }, fonts, true)
     y += titleHeight + 8
 
     if (ctx.subtitle) {
       doc.font(fonts.body).fontSize(10.5).fillColor(MUTED)
       const subtitleHeight = Math.min(doc.heightOfString(ctx.subtitle, { width: CONTENT_WIDTH, lineGap: 2 }), 46)
-      doc.text(ctx.subtitle, LEFT, y, { width: CONTENT_WIDTH, lineGap: 2, height: subtitleHeight })
+      drawMixedText(doc, ctx.subtitle, LEFT, y, { width: CONTENT_WIDTH, lineGap: 2, height: subtitleHeight }, fonts, false)
       y += subtitleHeight + 8
     }
 
-    doc.font(fonts.body).fontSize(8)
-    doc.fillColor(MUTED).text(
+    doc.font(fonts.body).fontSize(8).fillColor(MUTED)
+    drawMixedText(
+      doc,
       `${ctx.missionTitle}  ·  ${formatDateLabel(ctx.generatedAt)}`.trim(),
       LEFT,
       y,
       { width: CONTENT_WIDTH, lineGap: 1 },
+      fonts,
+      false,
     )
     y += 18
     drawRule(y, ACCENT, 1.4)
@@ -164,7 +222,8 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       doc.font(fonts.body).fontSize(size)
       const height = doc.heightOfString(text, { width, lineGap: bodyLineGap })
       ensureSpace(height + 4)
-      doc.fillColor(options.color ?? BODY).text(text, LEFT + indent, y, { width, lineGap: bodyLineGap, align: 'left' })
+      doc.fillColor(options.color ?? BODY)
+      drawMixedText(doc, text, LEFT + indent, y, { width, lineGap: bodyLineGap, align: 'left' }, fonts, false)
       y += height + 9
     }
 
@@ -173,7 +232,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
         ensureSpace(40)
         doc.font(fonts.bold).fontSize(16).fillColor(INK)
         const height = doc.heightOfString(block.text, { width: CONTENT_WIDTH, lineGap: 1 })
-        doc.text(block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 })
+        drawMixedText(doc, block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 }, fonts, true)
         y += height + 4
         drawRule(y, RULE, 0.8)
         y += 14
@@ -184,7 +243,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
         y += 8
         doc.font(fonts.bold).fontSize(13.5).fillColor(INK)
         const height = doc.heightOfString(block.text, { width: CONTENT_WIDTH, lineGap: 1 })
-        doc.text(block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 })
+        drawMixedText(doc, block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 }, fonts, true)
         y += height + 5
         doc.save().roundedRect(LEFT, y, 34, 2.4, 1.2).fill(ACCENT).restore()
         y += 11
@@ -194,7 +253,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       y += 4
       doc.font(fonts.bold).fontSize(10.8).fillColor(ACCENT_DARK)
       const height = doc.heightOfString(block.text, { width: CONTENT_WIDTH, lineGap: 1 })
-      doc.text(block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 })
+      drawMixedText(doc, block.text, LEFT, y, { width: CONTENT_WIDTH, lineGap: 1 }, fonts, true)
       y += height + 8
     }
 
@@ -206,13 +265,13 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
         const height = doc.heightOfString(item, { width, lineGap: listLineGap })
         ensureSpace(height + 6)
         if (ordered) {
-          doc.font(fonts.bold).fontSize(9.5).fillColor(ACCENT_DARK)
+          doc.font(latinBold).fontSize(9.5).fillColor(ACCENT_DARK)
           doc.text(`${index + 1}.`, LEFT, y + 1, { width: indent - 4, lineBreak: false })
         } else {
           doc.save().circle(LEFT + 4.5, y + 5.2, 1.7).fill(ACCENT).restore()
         }
         doc.font(fonts.body).fontSize(10).fillColor(BODY)
-        doc.text(item, LEFT + indent, y, { width, lineGap: listLineGap })
+        drawMixedText(doc, item, LEFT + indent, y, { width, lineGap: listLineGap }, fonts, false)
         y += height + 5
       })
       y += 5
@@ -228,7 +287,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       doc.save().roundedRect(LEFT, y, CONTENT_WIDTH, height, 5).fill(SOFT).restore()
       doc.save().roundedRect(LEFT, y, 3.2, height, 1.6).fill(ACCENT).restore()
       doc.font(fonts.body).fontSize(9.8).fillColor(BODY)
-      doc.text(text, LEFT + paddingX + 4, y + paddingY, { width, lineGap: listLineGap })
+      drawMixedText(doc, text, LEFT + paddingX + 4, y + paddingY, { width, lineGap: listLineGap }, fonts, false)
       y += height + 12
     }
 
@@ -272,11 +331,19 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
         doc.save().rect(LEFT, rowTop, CONTENT_WIDTH, height).fill(fill).restore()
         cells.forEach((cell, index) => {
           doc.font(bold ? fonts.bold : fonts.body).fontSize(fontSizes).fillColor(color)
-          doc.text(cell, x + padX, rowTop + padY, {
-            width: widths[index] - padX * 2,
-            height: height - padY * 2,
-            lineGap: 1,
-          })
+          drawMixedText(
+            doc,
+            cell,
+            x + padX,
+            rowTop + padY,
+            {
+              width: widths[index] - padX * 2,
+              height: height - padY * 2,
+              lineGap: 1,
+            },
+            fonts,
+            bold,
+          )
           x += widths[index]
         })
         doc.save().lineWidth(0.5).strokeColor(RULE)
@@ -327,9 +394,9 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       doc.page.margins.bottom = 0
       const footerY = PAGE_HEIGHT - 36
       doc.save().moveTo(LEFT, footerY - 10).lineTo(LEFT + CONTENT_WIDTH, footerY - 10).lineWidth(0.6).strokeColor(RULE).stroke().restore()
-      doc.font(fonts.body).fontSize(7.5).fillColor(MUTED)
-      doc.text(`MissionZero  ·  ${footerTitle}`, LEFT, footerY, { width: CONTENT_WIDTH * 0.7, lineBreak: false })
-      doc.text(`Page ${index + 1} of ${range.count}`, LEFT + CONTENT_WIDTH * 0.7, footerY, {
+      doc.font(latinBody).fontSize(7.5).fillColor(MUTED)
+      drawMixedText(doc, `MissionZero  ·  ${footerTitle}`, LEFT, footerY, { width: CONTENT_WIDTH * 0.7, lineBreak: false }, fonts, false)
+      doc.font(latinBody).text(`Page ${index + 1} of ${range.count}`, LEFT + CONTENT_WIDTH * 0.7, footerY, {
         width: CONTENT_WIDTH * 0.3,
         align: 'right',
         lineBreak: false,
@@ -342,5 +409,5 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
 }
 
 function resolveFontsSafePlaceholder(): FontSet {
-  return { body: 'Helvetica', bold: 'Helvetica-Bold' }
+  return { body: 'Helvetica', bold: 'Helvetica-Bold', hasLatin: true }
 }

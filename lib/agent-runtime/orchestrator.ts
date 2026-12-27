@@ -249,7 +249,7 @@ async function callAgent<T>(
       if (!retryable || attempt > retries) throw toRunFailure(label, error)
       const waitMs = 600 * attempt
       if (deadlineAt - Date.now() - waitMs < MIN_CALL_BUDGET_MS) throw toRunFailure(label, error)
-      console.warn(`[v0] ${label} attempt ${attempt} failed (${(error as SarvamError).code}); retrying`)
+      console.warn(`[missionzero] ${label} attempt ${attempt} failed (${(error as SarvamError).code}); retrying`)
       await new Promise((resolve) => setTimeout(resolve, waitMs))
     }
   }
@@ -320,7 +320,7 @@ async function persistGeneratedFile(
 export async function executeMissionRun(runId: string, userId: string): Promise<void> {
   const record = await loadRun(runId, userId)
   if (!record) {
-    console.error(`[v0] Cannot execute run ${runId}: it was not found in the database for user ${userId}.`)
+    console.error(`[missionzero] Cannot execute run ${runId}: it was not found in the database for user ${userId}.`)
     return
   }
   let stage: RunStage = 'received'
@@ -716,7 +716,7 @@ export async function executeMissionRun(runId: string, userId: string): Promise<
     }
   } catch (error) {
     const failure = toRunFailure('Run', error)
-    console.error(`[v0] Run ${record.id} failed during ${stage} (${failure.code}): ${failure.message}`)
+    console.error(`[missionzero] Run ${record.id} failed during ${stage} (${failure.code}): ${failure.message}`)
     const finishedAt = nowIso()
     record.status = 'failed'
     record.error = { code: failure.code, message: failure.message }
@@ -741,7 +741,7 @@ export async function executeMissionRun(runId: string, userId: string): Promise<
     try {
       await saveRun(record, userId)
     } catch (persistError) {
-      console.error('[v0] Could not persist failed run:', persistError instanceof Error ? persistError.message : persistError)
+      console.error('[missionzero] Could not persist failed run:', persistError instanceof Error ? persistError.message : persistError)
     }
   }
 }

@@ -259,7 +259,7 @@ async function runTeamStep<T extends CompletionResult>(call: TeamStepCall<T>): P
     steps.push(
       collaborationStep('gemini', 'lead', 'drafted', draftStartedAt, false, `${error.code}: ${trimReason(error.message)}`),
     )
-    console.warn(`[v0] Gemini AI draft failed (${error.code}): ${failure.reason}`)
+    console.warn(`[missionzero] Gemini AI draft failed (${error.code}): ${failure.reason}`)
   }
 
   if (draft) {
@@ -286,7 +286,7 @@ async function runTeamStep<T extends CompletionResult>(call: TeamStepCall<T>): P
           'Not enough time remained in this step to run the review pass.',
         ),
       )
-      console.warn('[v0] Sarvam AI review pass skipped: not enough time remained; keeping the Gemini AI draft.')
+      console.warn('[missionzero] Sarvam AI review pass skipped: not enough time remained; keeping the Gemini AI draft.')
       return {
         ...draft,
         provider: 'gemini',
@@ -315,7 +315,7 @@ async function runTeamStep<T extends CompletionResult>(call: TeamStepCall<T>): P
           `${error.code}: ${trimReason(error.message)}`,
         ),
       )
-      console.warn(`[v0] Sarvam AI review pass failed (${error.code}); keeping the Gemini AI draft for this step.`)
+      console.warn(`[missionzero] Sarvam AI review pass failed (${error.code}); keeping the Gemini AI draft for this step.`)
       return {
         ...draft,
         provider: 'gemini',
@@ -339,7 +339,7 @@ async function runTeamStep<T extends CompletionResult>(call: TeamStepCall<T>): P
   try {
     const completion = await call.sarvamSolo(takeoverTimeout)
     steps.push(collaborationStep('sarvam', 'lead', 'answered', takeoverStartedAt, true, null))
-    console.warn(`[v0] Gemini AI unavailable (${failure.code}); Sarvam AI completed this step on its own.`)
+    console.warn(`[missionzero] Gemini AI unavailable (${failure.code}); Sarvam AI completed this step on its own.`)
     return {
       ...completion,
       provider: 'sarvam',

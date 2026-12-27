@@ -14,7 +14,7 @@ function createPool(): Pool {
     connectionTimeoutMillis: 10_000,
   })
   pool.on('error', (error) => {
-    console.error('[v0] Idle Postgres client error:', error.message)
+    console.error('[missionzero] Idle Postgres client error:', error.message)
   })
   return pool
 }
