@@ -6,6 +6,16 @@ import type { AgentId, Approval, ApprovalStatus } from '@/lib/types'
 
 let approvalsSchemaReady: Promise<void> | null = null
 
+function extractPgCode(error: unknown): string | null {
+  const rec = (error && typeof error === 'object' ? error : {}) as {
+    code?: unknown
+    cause?: { code?: unknown }
+  }
+  if (typeof rec.code === 'string') return rec.code
+  if (typeof rec.cause?.code === 'string') return rec.cause.code
+  return null
+}
+
 export async function ensureApprovalsSchema(): Promise<void> {
   if (!approvalsSchemaReady) {
     approvalsSchemaReady = (async () => {
@@ -17,28 +27,34 @@ export async function ensureApprovalsSchema(): Promise<void> {
       } catch {
         // Fall through to idempotent table creation.
       }
-      await db.execute(sql`
-        CREATE TABLE IF NOT EXISTS "approvals" (
-          "id" text PRIMARY KEY NOT NULL,
-          "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
-          "title" text NOT NULL,
-          "category" text NOT NULL DEFAULT 'data',
-          "risk" text NOT NULL DEFAULT 'medium',
-          "agent_id" text NOT NULL DEFAULT 'verification',
-          "related_task" text NOT NULL DEFAULT '',
-          "what_happens" text NOT NULL,
-          "details" jsonb NOT NULL DEFAULT '[]'::jsonb,
-          "if_approved" text NOT NULL DEFAULT 'The action is marked approved for execution.',
-          "if_rejected" text NOT NULL DEFAULT 'The action is blocked and will not proceed.',
-          "status" text NOT NULL DEFAULT 'pending',
-          "outcome" text,
-          "requested_at" timestamp with time zone DEFAULT now() NOT NULL,
-          "resolved_at" timestamp with time zone
-        )
-      `)
-      await db.execute(
-        sql`CREATE INDEX IF NOT EXISTS "approvals_user_requested_idx" ON "approvals" ("user_id", "requested_at" DESC)`,
-      )
+      try {
+        await db.execute(sql`
+          CREATE TABLE IF NOT EXISTS "approvals" (
+            "id" text PRIMARY KEY NOT NULL,
+            "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+            "title" text NOT NULL,
+            "category" text NOT NULL DEFAULT 'data',
+            "risk" text NOT NULL DEFAULT 'medium',
+            "agent_id" text NOT NULL DEFAULT 'verification',
+            "related_task" text NOT NULL DEFAULT '',
+            "what_happens" text NOT NULL,
+            "details" jsonb NOT NULL DEFAULT '[]'::jsonb,
+            "if_approved" text NOT NULL DEFAULT 'The action is marked approved for execution.',
+            "if_rejected" text NOT NULL DEFAULT 'The action is blocked and will not proceed.',
+            "status" text NOT NULL DEFAULT 'pending',
+            "outcome" text,
+            "requested_at" timestamp with time zone DEFAULT now() NOT NULL,
+            "resolved_at" timestamp with time zone
+          )
+        `)
+      } catch (err) {
+        const code = extractPgCode(err)
+        // Tolerate Postgres concurrent CREATE TABLE IF NOT EXISTS race (pg_type_typname_nsp_index).
+        if (code !== '23505' && code !== '42P07') throw err
+      }
+      await db
+        .execute(sql`CREATE INDEX IF NOT EXISTS "approvals_user_requested_idx" ON "approvals" ("user_id", "requested_at" DESC)`)
+        .catch(() => {})
     })().catch((err) => {
       approvalsSchemaReady = null
       throw err

@@ -4,13 +4,14 @@ import { ExternalLink, LoaderCircle, Search, ShieldAlert } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Panel, PanelHeading } from '@/components/ui/panel'
 import type { MissionRunRecord, ResearchSource } from '@/lib/agents/types'
+import { safeHttpUrl } from '@/lib/security/url'
 
 function seconds(ms: number): string {
   return `${Math.max(0.1, ms / 1000).toFixed(1)}s`
 }
 
 function SourceRow({ source, index }: { source: ResearchSource; index: number }) {
-  const url = source.url ?? null
+  const url = safeHttpUrl(source.url)
   const meta = [source.domain, source.publishedDate ? `Published ${source.publishedDate}` : null].filter(Boolean)
   return (
     <li className="rounded-xl border border-border bg-background/35 px-3.5 py-3">

@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -20,8 +21,12 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          // Non-breaking baseline CSP that blocks clickjacking, base-tag hijacking, and plugins
+          // while remaining fully compatible with Clerk Auth, Three.js WebGL, Google Fonts, and TTS audio.
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
           // Voice capture uses the microphone on this origin; everything else stays off.
           { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=(self)' },
         ],

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireUserId, unauthorizedResponse } from '@/lib/auth/session'
 import { SarvamError } from '@/lib/sarvam/client'
 import { transcribeWithSarvam } from '@/lib/sarvam/voice'
+import { checkRateLimit, rateLimitExceededResponse } from '@/lib/security/rate-limit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,6 +14,9 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024 // 10 MB
 export async function POST(request: Request) {
   const userId = await requireUserId()
   if (!userId) return unauthorizedResponse()
+
+  const limit = await checkRateLimit({ bucket: 'chat_stt', userId, limit: 20, windowSec: 60 })
+  if (!limit.allowed) return rateLimitExceededResponse(limit, 'voice transcription')
 
   let form: FormData
   try {

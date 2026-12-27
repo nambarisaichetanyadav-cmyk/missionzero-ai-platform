@@ -40,6 +40,7 @@ import { ApiError, apiGet } from '@/lib/api-client'
 import type { ChatMessageDTO, ChatThreadDetail, ChatThreadSummary } from '@/lib/chat/store'
 import { fetchIntegrationStatus } from '@/lib/integrations/status-client'
 import type { IntegrationStatus } from '@/lib/integrations/types'
+import { safeHttpUrl } from '@/lib/security/url'
 import { cn } from '@/lib/utils'
 
 interface ThreadsResponse {
@@ -1146,18 +1147,22 @@ export function ChatView() {
                               <Globe className="size-3 text-accent" />
                               {messageSources.length} {messageSources.length === 1 ? 'source' : 'sources'}
                             </span>
-                            {messageSources.map((source) => (
-                              <a
-                                key={source.url}
-                                href={source.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex max-w-[230px] items-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
-                              >
-                                <span className="truncate">{source.domain || source.title}</span>
-                                <ExternalLink className="size-2.5 shrink-0 opacity-70" />
-                              </a>
-                            ))}
+                            {messageSources.map((source) => {
+                              const href = safeHttpUrl(source.url)
+                              if (!href) return null
+                              return (
+                                <a
+                                  key={href}
+                                  href={href}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow"
+                                  className="inline-flex max-w-[230px] items-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                                >
+                                  <span className="truncate">{source.domain || source.title}</span>
+                                  <ExternalLink className="size-2.5 shrink-0 opacity-70" />
+                                </a>
+                              )
+                            })}
                           </div>
                         ) : null}
                       </div>

@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { focusSprints, type FocusSprintRow } from '@/lib/db/schema'
+import { focusSprints, missionRuns, tasks, type FocusSprintRow } from '@/lib/db/schema'
 
 let focusSchemaReady: Promise<void> | null = null
+
+function extractPgCode(error: unknown): string | null {
+  const rec = (error && typeof error === 'object' ? error : {}) as {
+    code?: unknown
+    cause?: { code?: unknown }
+  }
+  if (typeof rec.code === 'string') return rec.code
+  if (typeof rec.cause?.code === 'string') return rec.cause.code
+  return null
+}
 
 export async function ensureFocusSchema(): Promise<void> {
   if (!focusSchemaReady) {
@@ -16,23 +26,28 @@ export async function ensureFocusSchema(): Promise<void> {
       } catch {
         // Fall through to idempotent table/column creation.
       }
-      await db.execute(sql`
-        CREATE TABLE IF NOT EXISTS "focus_sprints" (
-          "id" text PRIMARY KEY NOT NULL,
-          "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
-          "goal" text NOT NULL,
-          "duration_minutes" integer NOT NULL,
-          "task_id" text,
-          "mission_id" text,
-          "result_note" text,
-          "completed_at" timestamp with time zone DEFAULT now() NOT NULL
-        )
-      `)
-      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "mission_id" text`)
-      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "result_note" text`)
-      await db.execute(
-        sql`CREATE INDEX IF NOT EXISTS "focus_sprints_user_completed_idx" ON "focus_sprints" ("user_id", "completed_at" DESC)`,
-      )
+      try {
+        await db.execute(sql`
+          CREATE TABLE IF NOT EXISTS "focus_sprints" (
+            "id" text PRIMARY KEY NOT NULL,
+            "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+            "goal" text NOT NULL,
+            "duration_minutes" integer NOT NULL,
+            "task_id" text,
+            "mission_id" text,
+            "result_note" text,
+            "completed_at" timestamp with time zone DEFAULT now() NOT NULL
+          )
+        `)
+      } catch (err) {
+        const code = extractPgCode(err)
+        if (code !== '23505' && code !== '42P07') throw err
+      }
+      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "mission_id" text`).catch(() => {})
+      await db.execute(sql`ALTER TABLE "focus_sprints" ADD COLUMN IF NOT EXISTS "result_note" text`).catch(() => {})
+      await db
+        .execute(sql`CREATE INDEX IF NOT EXISTS "focus_sprints_user_completed_idx" ON "focus_sprints" ("user_id", "completed_at" DESC)`)
+        .catch(() => {})
     })().catch((err) => {
       focusSchemaReady = null
       throw err
@@ -146,9 +161,29 @@ export async function recordFocusSprint(input: {
   const id = `foc_${randomUUID().replace(/-/g, '').slice(0, 16)}`
   const goal = input.goal.replace(/\s+/g, ' ').trim().slice(0, 180) || 'Focus sprint'
   const durationMinutes = Math.max(1, Math.min(180, Math.round(input.durationMinutes)))
-  const taskId = input.taskId && input.taskId.trim() ? input.taskId.trim().slice(0, 80) : null
-  const missionId = input.missionId && input.missionId.trim() ? input.missionId.trim().slice(0, 80) : null
+  const rawTaskId = input.taskId && input.taskId.trim() ? input.taskId.trim().slice(0, 80) : null
+  const rawMissionId = input.missionId && input.missionId.trim() ? input.missionId.trim().slice(0, 80) : null
   const resultNote = input.resultNote && input.resultNote.trim() ? input.resultNote.trim().slice(0, 300) : null
+
+  // Enforce ownership on optional foreign references so callers cannot link another user's task/mission ID.
+  let taskId: string | null = null
+  if (rawTaskId) {
+    const [ownedTask] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.id, rawTaskId), eq(tasks.userId, input.userId)))
+      .limit(1)
+    taskId = ownedTask ? ownedTask.id : null
+  }
+  let missionId: string | null = null
+  if (rawMissionId) {
+    const [ownedMission] = await db
+      .select({ id: missionRuns.id })
+      .from(missionRuns)
+      .where(and(eq(missionRuns.id, rawMissionId), eq(missionRuns.userId, input.userId)))
+      .limit(1)
+    missionId = ownedMission ? ownedMission.id : null
+  }
 
   await db.insert(focusSprints).values({
     id,

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireUserId, unauthorizedResponse } from '@/lib/auth/session'
 import { runWebResearch } from '@/lib/research/service'
 import { WebResearchError } from '@/lib/research/tavily'
+import { checkRateLimit, rateLimitExceededResponse } from '@/lib/security/rate-limit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,7 +31,7 @@ function failure(error: unknown): NextResponse {
       { status: ERROR_STATUS[error.code], headers: { 'Cache-Control': 'no-store' } },
     )
   }
-  console.error('[v0] /api/research failed:', error instanceof Error ? error.message : error)
+  console.error('[missionzero] /api/research failed:', error instanceof Error ? error.message : error)
   return NextResponse.json(
     { ok: false, provider: 'tavily', error: 'research_failed', message: 'The web research request failed unexpectedly.' },
     { status: 500, headers: { 'Cache-Control': 'no-store' } },
@@ -46,6 +47,9 @@ function failure(error: unknown): NextResponse {
 export async function POST(request: Request) {
   const userId = await requireUserId()
   if (!userId) return unauthorizedResponse()
+
+  const limit = await checkRateLimit({ bucket: 'research', userId, limit: 25, windowSec: 60 })
+  if (!limit.allowed) return rateLimitExceededResponse(limit, 'web research')
 
   let body: unknown
   try {

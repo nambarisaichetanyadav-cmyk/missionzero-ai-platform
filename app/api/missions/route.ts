@@ -4,6 +4,7 @@ import { createRun, failRunIfActive, listRuns } from '@/lib/agent-runtime/store'
 import { routeErrorResponse } from '@/lib/api/route-errors'
 import { ensureUserRecord, requireUserId, unauthorizedResponse } from '@/lib/auth/session'
 import { SUPPORTED_LANGUAGES } from '@/lib/integrations/demo-planner'
+import { checkRateLimit, rateLimitExceededResponse } from '@/lib/security/rate-limit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -35,6 +36,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const userId = await requireUserId()
   if (!userId) return unauthorizedResponse()
+
+  const limit = await checkRateLimit({ bucket: 'missions', userId, limit: 12, windowSec: 60 })
+  if (!limit.allowed) return rateLimitExceededResponse(limit, 'mission execution')
 
   let body: unknown
   try {
@@ -75,7 +79,7 @@ export async function POST(request: Request) {
     try {
       await executeMissionRun(runId, userId)
     } catch (error) {
-      console.error('[v0] Orchestrator crashed outside its own error handling:', error instanceof Error ? error.message : error)
+      console.error('[missionzero] Orchestrator crashed outside its own error handling:', error instanceof Error ? error.message : error)
       await failRunIfActive(runId, userId, 'internal_error', 'The run stopped unexpectedly before finishing. Send the instruction again.')
     }
   })
