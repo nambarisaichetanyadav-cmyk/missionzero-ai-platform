@@ -19,6 +19,18 @@ CREATE TABLE IF NOT EXISTS "chat_messages" (
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
+ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "user_id" text REFERENCES "users"("id") ON DELETE CASCADE;
+ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "title" text DEFAULT 'New chat' NOT NULL;
+ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL;
+ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "updated_at" timestamp with time zone DEFAULT now() NOT NULL;
+
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "thread_id" text REFERENCES "chat_threads"("id") ON DELETE CASCADE;
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "user_id" text REFERENCES "users"("id") ON DELETE CASCADE;
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "role" text DEFAULT 'user' NOT NULL;
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "content" text DEFAULT '' NOT NULL;
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "model" text;
+ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL;
+
 CREATE INDEX IF NOT EXISTS "chat_threads_user_updated_idx" ON "chat_threads" ("user_id", "updated_at" DESC);
 CREATE INDEX IF NOT EXISTS "chat_messages_thread_created_idx" ON "chat_messages" ("thread_id", "created_at" ASC);
 CREATE INDEX IF NOT EXISTS "chat_messages_user_id_idx" ON "chat_messages" ("user_id");

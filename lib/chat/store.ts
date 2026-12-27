@@ -35,6 +35,18 @@ export async function ensureChatSchema(): Promise<void> {
           "created_at" timestamp with time zone DEFAULT now() NOT NULL
         )
       `)
+      // Self-heal any pre-existing tables created without these columns (PG 42703).
+      await db.execute(sql`ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "user_id" text REFERENCES "users"("id") ON DELETE CASCADE`)
+      await db.execute(sql`ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "title" text DEFAULT 'New chat' NOT NULL`)
+      await db.execute(sql`ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL`)
+      await db.execute(sql`ALTER TABLE "chat_threads" ADD COLUMN IF NOT EXISTS "updated_at" timestamp with time zone DEFAULT now() NOT NULL`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "thread_id" text REFERENCES "chat_threads"("id") ON DELETE CASCADE`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "user_id" text REFERENCES "users"("id") ON DELETE CASCADE`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "role" text DEFAULT 'user' NOT NULL`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "content" text DEFAULT '' NOT NULL`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "model" text`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL`)
+      // Create indexes only after all columns exist.
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_threads_user_updated_idx" ON "chat_threads" ("user_id", "updated_at" DESC)`)
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_messages_thread_created_idx" ON "chat_messages" ("thread_id", "created_at" ASC)`)
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "chat_messages_user_id_idx" ON "chat_messages" ("user_id")`)

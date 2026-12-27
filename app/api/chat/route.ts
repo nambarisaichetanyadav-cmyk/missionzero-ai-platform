@@ -390,11 +390,12 @@ export async function POST(request: Request) {
       model: replyModel,
       createdAt: new Date(Date.now() + 1).toISOString(),
     }
+    const safeDetail = pgDetail.replace(/postgres(ql)?:\/\/\S+/gi, '[redacted]').slice(0, 140)
     return NextResponse.json(
       {
         ok: true,
         persisted: false,
-        saveWarning: `Reply received, but chat history could not be saved (code: ${pgCode}).`,
+        saveWarning: `Reply received, but chat history could not be saved (code: ${pgCode}${safeDetail ? ` — ${safeDetail}` : ''}).`,
         threadId: threadId ?? undefined,
         userMessage,
         assistantMessage,
