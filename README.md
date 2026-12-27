@@ -53,13 +53,13 @@ flowchart LR
 
 ---
 
-## 90-Second Live Demo Script
+## 90-Second Live Demo Script (Judges)
 
-1. **Private Workspace (`/sign-in` → `/`):** Sign in and show the clean Carbon dashboard with the custom GLSL **Intelligence Core** and **3D Agent Network** (zero fake demo data).
-2. **Multilingual Voice Chat (`/chat`):** Tap the mic, speak in **Telugu or Hindi** (`saaras:v4` transcribes and displays the detected language tag), watch **Tavily** fetch live sources and persist them with response latency, switch voices (`Shubh` / `Priya` / `Kavya`), and click **Listen** (`bulbul:v3` chunked MP3 playback).
-3. **Model Switching (`/chat`):** Toggle **Sarvam → Gemini → Duet** (Gemini drafts, Sarvam reviews and polishes).
-4. **Autonomous Deliverables (`/workspace`):** Click the **Telugu 5-slide animated PPTX** live mission preset (or **Hindi Live Web PDF**), watch the Orchestrator, Research, Creation, and Verification agents collaborate, then download the `.pptx` and press **`F5` Slide Show** to showcase the 2026 layouts, Telugu typography, transitions, and staggered entrance animations.
-5. **History & Vault (`/vault`, `/history`):** Reload to show persisted files, sources, and private per-user isolation.
+1. **Problem → Private Workspace (`/`):** Open with *"From Intention to Execution."* Show the clean Carbon dashboard with `"What's your mission today?"`, custom GLSL **Intelligence Core**, **3D Agent Network**, and zero mock data.
+2. **Multilingual Voice + Live Web Grounding (`/chat`):** Tap the mic, speak in **Telugu or Hindi** (`saaras:v4` transcribes with language badge), watch **Tavily** fetch real web citations persisted with latency, switch voices (`Shubh` / `Priya` / `Kavya`), and tap **Listen** (`bulbul:v3` chunked MP3 playback).
+3. **One-Click Anti-Procrastination Actions (`/chat` → `/focus`):** Toggle **Sarvam → Gemini → Duet**, then click **Add to My Missions** (saves a real task to Neon) or **Start Step** (launches a `5m` Focus Sprint linked to a Mission/Task with a post-sprint break suggestion and persisted result note).
+4. **Autonomous Deliverables (`/presentations` → `/workspace` → `/vault`):** Click **AI in Healthcare (10 slides)** → **Generate PPTX Deck**. Watch Orchestrator → Research → Creation → Verification collaborate, then download the `.pptx` and press **`F5` Slide Show** to show modern 2026 layouts, transitions, animations, and Indic typography.
+5. **Security & Trust Proof (`/approvals`, `/settings`, `/analytics`):** Show persistent human-in-the-loop Approvals, live provider readiness (key names only), and strict per-user Clerk + Neon isolation backed by shared rate limiting, CSP, HSTS, and automated CI checks.
 
 ---
 
@@ -88,11 +88,19 @@ npm install
 npm run dev
 ```
 
-Build and typecheck:
+Build, typecheck, and automated tests:
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
+npm test
 npm run build
 ```
 
-Database migrations live in `lib/db/migrations/` (`0000` through `0004`). `chat_threads` and `chat_messages` (including `sources` and `latency_ms`) also self-heal idempotently on first use.
+Database migrations live in `lib/db/migrations/` (`0000` through `0008`). `chat_threads`, `chat_messages`, `focus_sprints`, `approvals`, and `rate_limits` also self-heal idempotently on first use with concurrent cold-start race protection (`23505` / `42P07`).
+
+### Security Posture & Dependency Audit Notes
+- **Authentication & Isolation:** Every `app/api/**` handler (`15/15`) enforces Clerk `requireUserId()` and scopes queries to the authenticated user.
+- **Rate Limiting:** Shared Neon PostgreSQL rate limits (`lib/security/rate-limit.ts`) on `/api/chat`, `/api/chat/stt`, `/api/chat/tts`, `/api/missions`, and `/api/research` with HTTP `429` + `Retry-After` and a strict `5/60s` per-instance fallback if Postgres is unreachable.
+- **Prompt & Output Safety:** Tavily search context is wrapped in `<untrusted_web_results>` with closing-tag escaping; external links validate `http:`/`https:`; downloads enforce `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, and sanitized `Content-Disposition`.
+- **Headers & CI:** `X-Frame-Options: DENY`, `HSTS` with `includeSubDomains`, enforcing baseline `CSP` + stricter `Content-Security-Policy-Report-Only`, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Known transitive `npm audit` note:** `pptxgenjs@4.0.1` pulls in `image-size` (`GHSA-5p2g-fcmc-qvqq` / `GHSA-w3rx-r6r6-pgpr`, DoS on malformed JXL/HEIF/ICNS images). MissionZero generates PPTX slides programmatically from text/shapes and does not parse untrusted user-uploaded JXL/HEIF/ICNS images; we intentionally avoided downgrading `pptxgenjs` to `4.0.0` to preserve the verified 2026 animated PPTX engine.

@@ -1,9 +1,21 @@
 /** @type {import('next').NextConfig} */
+const reportOnlyCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://img.clerk.com https://*.clerk.com",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://clerk-telemetry.com",
+  "frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
+  "worker-src 'self' blob:",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+].join('; ')
+
 const nextConfig = {
   poweredByHeader: false,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },
@@ -27,6 +39,8 @@ const nextConfig = {
           // Non-breaking baseline CSP that blocks clickjacking, base-tag hijacking, and plugins
           // while remaining fully compatible with Clerk Auth, Three.js WebGL, Google Fonts, and TTS audio.
           { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          // Stricter CSP rolled out in Report-Only mode first so Clerk, WebGL, fonts, and TTS are never disrupted.
+          { key: 'Content-Security-Policy-Report-Only', value: reportOnlyCsp },
           // Voice capture uses the microphone on this origin; everything else stays off.
           { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=(self)' },
         ],
