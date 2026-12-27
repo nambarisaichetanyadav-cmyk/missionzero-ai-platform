@@ -7,8 +7,10 @@ import {
   createChatThread,
   deleteChatThread,
   deriveThreadTitle,
+  ensureChatSchema,
   listChatThreads,
   loadChatThread,
+  resetChatSchemaCache,
 } from '@/lib/chat/store'
 import {
   createGeminiTextCompletion,
@@ -333,7 +335,7 @@ export async function POST(request: Request) {
   const latencyMs = Math.max(1, Date.now() - inferenceStartedAt)
 
   let createdNewThread = false
-  try {
+  const saveTurn = async () => {
     if (!threadId) {
       const created = await createChatThread(userId, deriveThreadTitle(message))
       threadId = created.id
@@ -357,14 +359,38 @@ export async function POST(request: Request) {
       latencyMs,
     })
     const thread = await loadChatThread(threadId, userId)
+    return { thread, userMessage, assistantMessage }
+  }
+
+  try {
+    let saved: Awaited<ReturnType<typeof saveTurn>>
+    try {
+      saved = await saveTurn()
+    } catch (firstError) {
+      const rec = (firstError && typeof firstError === 'object' ? firstError : {}) as {
+        code?: unknown
+        cause?: { code?: unknown }
+      }
+      const code = typeof rec.code === 'string' ? rec.code : typeof rec.cause?.code === 'string' ? rec.cause.code : ''
+      if (code === '23502' || code === '42703' || code === '42P01') {
+        // Re-run self-healing schema check once if a legacy NOT NULL or missing column slipped past fast path.
+        resetChatSchemaCache()
+        await ensureChatSchema()
+        saved = await saveTurn()
+      } else {
+        throw firstError
+      }
+    }
     return NextResponse.json(
-      { ok: true, persisted: true, threadId, thread, userMessage, assistantMessage, sources: webSources },
+      { ok: true, persisted: true, threadId, thread: saved.thread, userMessage: saved.userMessage, assistantMessage: saved.assistantMessage, sources: webSources },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
     // Avoid leaving behind an empty orphan thread if message persistence failed.
     if (createdNewThread && threadId) {
-      await deleteChatThread(threadId, userId).catch(() => false)
+      await deleteChatThread(threadId, userId).catch((delErr) => {
+        console.error('[chat] Could not remove orphan empty thread:', delErr instanceof Error ? delErr.message : delErr)
+      })
       threadId = null
     }
     const record = (error && typeof error === 'object' ? error : {}) as {

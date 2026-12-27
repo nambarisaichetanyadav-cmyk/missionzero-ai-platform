@@ -7,6 +7,10 @@ export const CHAT_ID_PATTERN = /^chat_[a-z0-9]{6,32}$/
 
 let chatSchemaReady: Promise<void> | null = null
 
+export function resetChatSchemaCache(): void {
+  chatSchemaReady = null
+}
+
 /**
  * Ensures the `chat_threads` and `chat_messages` tables exist (idempotent).
  * Keeps MissionZero Chat working immediately after deploy while matching
@@ -157,24 +161,37 @@ export function deriveThreadTitle(firstPrompt: string): string {
 
 export async function listChatThreads(userId: string, limit = 60): Promise<ChatThreadSummary[]> {
   await ensureChatSchema()
-  const rows = await db
-    .select({
-      id: chatThreads.id,
-      title: chatThreads.title,
-      createdAt: chatThreads.createdAt,
-      updatedAt: chatThreads.updatedAt,
-      messageCount: sql<number>`COALESCE((SELECT count(*)::int FROM "chat_messages" m WHERE m."thread_id" = ${chatThreads.id} AND m."user_id" = ${userId}), 0)`,
-    })
-    .from(chatThreads)
-    .where(eq(chatThreads.userId, userId))
-    .orderBy(desc(chatThreads.updatedAt))
-    .limit(limit)
+  const [rows, countRows] = await Promise.all([
+    db
+      .select({
+        id: chatThreads.id,
+        title: chatThreads.title,
+        createdAt: chatThreads.createdAt,
+        updatedAt: chatThreads.updatedAt,
+      })
+      .from(chatThreads)
+      .where(eq(chatThreads.userId, userId))
+      .orderBy(desc(chatThreads.updatedAt))
+      .limit(limit),
+    db
+      .select({
+        threadId: chatMessages.threadId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(chatMessages)
+      .where(eq(chatMessages.userId, userId))
+      .groupBy(chatMessages.threadId),
+  ])
+  const counts = new Map<string, number>()
+  for (const entry of countRows) {
+    counts.set(entry.threadId, Number(entry.count ?? 0))
+  }
   return rows.map((row) => ({
     id: row.id,
     title: row.title || 'New chat',
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt),
-    messageCount: Number(row.messageCount ?? 0),
+    messageCount: counts.get(row.id) ?? 0,
   }))
 }
 
