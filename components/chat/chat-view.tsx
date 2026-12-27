@@ -13,9 +13,12 @@ import {
   LoaderCircle,
   MessageSquarePlus,
   MessageSquareText,
+  Mic,
   PanelLeft,
   Sparkles,
+  Square,
   Trash2,
+  Volume2,
 } from 'lucide-react'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
 import { BrandMark } from '@/components/shared/brand'
@@ -40,9 +43,25 @@ interface ThreadResponse {
   thread: ChatThreadDetail
 }
 
+interface ChatWebSource {
+  title: string
+  url: string
+  domain: string | null
+  publishedDate: string | null
+}
+
+type WebSearchMode = 'auto' | 'on' | 'off'
+type ProviderMode = 'sarvam' | 'gemini' | 'duet'
+
+const PROVIDER_OPTIONS: { id: ProviderMode; label: string; hint: string }[] = [
+  { id: 'sarvam', label: 'Sarvam', hint: 'sarvam-105b · multilingual & Indian languages' },
+  { id: 'gemini', label: 'Gemini', hint: 'Google Gemini · fast reasoning & coding' },
+  { id: 'duet', label: 'Duet', hint: 'Gemini drafts · Sarvam reviews & polishes' },
+]
+
 const STARTER_PROMPTS = [
   'Explain how microservices communicate with simple examples.',
-  'Write a crisp email asking a client to reschedule our Friday demo.',
+  'What is the latest GTA VI release date?',
   'Create a 7-day study roadmap for mastering SQL and Postgres.',
   'हिंदी में बताइए कि AI एजेंट्स रोज़मर्रा के काम कैसे आसान बनाते हैं।',
 ]
@@ -71,26 +90,31 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-interface ChatWebSource {
-  title: string
-  url: string
-  domain: string | null
-  publishedDate: string | null
-}
-
-type WebSearchMode = 'auto' | 'on' | 'off'
-
 export function ChatView() {
   const { userId, isLoaded } = useAuth()
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<ChatMessageDTO[]>([])
   const [sourcesByMessageId, setSourcesByMessageId] = useState<Record<string, ChatWebSource[]>>({})
   const [webSearchMode, setWebSearchMode] = useState<WebSearchMode>('auto')
+  const [providerMode, setProviderMode] = useState<ProviderMode>('sarvam')
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // Sarvam Voice (STT recording)
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<BlobPart[]>([])
+
+  // Sarvam Voice (TTS playback)
+  const [speakingId, setSpeakingId] = useState<string | null>(null)
+  const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -100,6 +124,7 @@ export function ChatView() {
     { revalidateOnFocus: true },
   )
   const sarvamReady = statusData ? statusData.providers.sarvamConfigured : null
+  const geminiReady = statusData ? statusData.providers.geminiConfigured : null
 
   const threadsKey = isLoaded && userId ? (['/api/chat', userId] as const) : null
   const {
@@ -133,7 +158,140 @@ export function ChatView() {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, sending, activeThreadId])
 
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current = null
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+      }
+    }
+  }, [])
+
+  function stopSpeaking() {
+    if (audioRef.current) {
+      audioRef.current.pause()
+      audioRef.current = null
+    }
+    setSpeakingId(null)
+  }
+
+  async function toggleSpeak(message: ChatMessageDTO) {
+    if (speakingId === message.id) {
+      stopSpeaking()
+      return
+    }
+    stopSpeaking()
+    setSendError(null)
+    setTtsLoadingId(message.id)
+    try {
+      const response = await fetch('/api/chat/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: message.content }),
+      })
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; audioBase64?: string; mimeType?: string; message?: string }
+        | null
+      if (!response.ok || !payload?.ok || !payload.audioBase64) {
+        throw new Error(payload?.message || 'Could not generate voice audio.')
+      }
+      const audio = new Audio(`data:${payload.mimeType || 'audio/wav'};base64,${payload.audioBase64}`)
+      audioRef.current = audio
+      setSpeakingId(message.id)
+      audio.onended = () => {
+        if (audioRef.current === audio) audioRef.current = null
+        setSpeakingId((prev) => (prev === message.id ? null : prev))
+      }
+      audio.onerror = () => {
+        if (audioRef.current === audio) audioRef.current = null
+        setSpeakingId(null)
+        setSendError('Your browser could not play the generated audio.')
+      }
+      await audio.play()
+    } catch (error) {
+      setSpeakingId(null)
+      setSendError(error instanceof Error ? error.message : 'Sarvam voice playback failed.')
+    } finally {
+      setTtsLoadingId(null)
+    }
+  }
+
+  async function toggleRecording() {
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop()
+      return
+    }
+    setSendError(null)
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setSendError('Microphone recording is not supported in this browser.')
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      chunksRef.current = []
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : ''
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      recorderRef.current = recorder
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data)
+      }
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        recorderRef.current = null
+        setRecording(false)
+
+        const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' })
+        chunksRef.current = []
+        if (blob.size < 200) {
+          setSendError('Recording was too short. Hold the mic briefly and speak clearly.')
+          return
+        }
+        void transcribeBlob(blob)
+      }
+
+      recorder.start()
+      setRecording(true)
+    } catch {
+      setSendError('Microphone access was denied. Allow microphone permission in your browser and try again.')
+    }
+  }
+
+  async function transcribeBlob(blob: Blob) {
+    setTranscribing(true)
+    try {
+      const form = new FormData()
+      form.append('file', blob, 'voice.webm')
+      const response = await fetch('/api/chat/stt', { method: 'POST', body: form })
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; transcript?: string; message?: string }
+        | null
+      if (!response.ok || !payload?.ok || !payload.transcript) {
+        throw new Error(payload?.message || 'Sarvam could not transcribe that recording.')
+      }
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${payload.transcript}` : payload.transcript!))
+      textareaRef.current?.focus()
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : 'Voice transcription failed.')
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
   function startNewChat() {
+    stopSpeaking()
     setActiveThreadId(null)
     setOptimisticMessages([])
     setSendError(null)
@@ -142,6 +300,7 @@ export function ChatView() {
   }
 
   function selectThread(id: string) {
+    stopSpeaking()
     setActiveThreadId(id)
     setOptimisticMessages([])
     setSendError(null)
@@ -174,6 +333,7 @@ export function ChatView() {
           threadId: activeThreadId ?? undefined,
           message: text,
           webSearch: webSearchMode,
+          provider: providerMode,
         }),
       })
       const payload = (await response.json().catch(() => null)) as
@@ -219,7 +379,7 @@ export function ChatView() {
       await mutateThreads()
       setOptimisticMessages([])
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : 'Sarvam AI could not answer right now.')
+      setSendError(error instanceof Error ? error.message : 'The AI provider could not answer right now.')
       setOptimisticMessages(savedMessages)
       setInput(text)
     } finally {
@@ -257,14 +417,21 @@ export function ChatView() {
     }
   }
 
+  const activeProviderLabel =
+    providerMode === 'gemini' ? 'Gemini AI' : providerMode === 'duet' ? 'Gemini × Sarvam' : 'Sarvam AI'
+  const activeProviderMissing =
+    (providerMode === 'sarvam' && sarvamReady === false) ||
+    (providerMode === 'gemini' && geminiReady === false) ||
+    (providerMode === 'duet' && sarvamReady === false && geminiReady === false)
+
   return (
     <>
       <PageHeader
         eyebrow="MissionZero Chat"
-        title="Ask anything. Powered by Sarvam AI."
-        description="Private, multi-turn conversations saved to your account. Fluent in English and Indian languages."
+        title="Ask anything. Speak or switch models."
+        description="Private multi-turn AI chat with Sarvam Voice (speak & listen), live Tavily web search, and instant switching between Sarvam AI, Google Gemini, and Duet mode."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="glass"
               size="sm"
@@ -276,7 +443,7 @@ export function ChatView() {
               History
             </Button>
             <Badge tone="accent" dot>
-              Sarvam AI · sarvam-105b
+              {activeProviderLabel}
             </Badge>
           </div>
         }
@@ -360,7 +527,41 @@ export function ChatView() {
         </Panel>
 
         {/* Main ChatGPT-style conversation pane */}
-        <Panel className="flex h-[calc(100svh-14.5rem)] min-h-[500px] flex-col overflow-hidden">
+        <Panel className="flex h-[calc(100svh-14.5rem)] min-h-[520px] flex-col overflow-hidden">
+          {/* Top model switcher bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-background/35 px-4 py-2.5">
+            <div
+              role="radiogroup"
+              aria-label="Choose AI model"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1"
+            >
+              {PROVIDER_OPTIONS.map((option) => {
+                const active = providerMode === option.id
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    title={option.hint}
+                    onClick={() => setProviderMode(option.id)}
+                    className={cn(
+                      'cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-all',
+                      active
+                        ? 'bg-linear-to-r from-primary/80 to-accent/70 text-white shadow-[0_0_18px_-6px_var(--accent)]'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="hidden font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase sm:inline">
+              {PROVIDER_OPTIONS.find((o) => o.id === providerMode)?.hint}
+            </span>
+          </div>
+
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {messages.length === 0 && !threadLoading && !sending ? (
               <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-8 text-center">
@@ -372,8 +573,8 @@ export function ChatView() {
                     How can I help you today?
                   </h2>
                   <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-                    Ask questions, draft emails, write code, brainstorm ideas, or chat in English, Hindi, Telugu, Tamil
-                    and more. Everything stays private to your account.
+                    Switch between Sarvam AI, Google Gemini, or Duet mode. Click the mic to speak in English or Indian
+                    languages, or tap Listen on any reply.
                   </p>
                 </div>
                 <div className="grid w-full gap-2.5 sm:grid-cols-2">
@@ -398,6 +599,8 @@ export function ChatView() {
               <div className="mx-auto max-w-3xl space-y-5">
                 {messages.map((message) => {
                   const isUser = message.role === 'user'
+                  const isSpeaking = speakingId === message.id
+                  const isTtsLoading = ttsLoadingId === message.id
                   return isUser ? (
                     <div key={message.id} className="flex justify-end">
                       <div className="max-w-[85%] rounded-2xl rounded-br-md border border-primary/25 bg-primary/15 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
@@ -412,14 +615,35 @@ export function ChatView() {
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex items-center gap-2">
-                            <span className="text-xs font-medium">Sarvam AI</span>
+                            <span className="text-xs font-medium">MissionZero AI</span>
                             {message.model ? (
                               <span className="font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground uppercase">
                                 {message.model}
                               </span>
                             ) : null}
                           </span>
-                          <CopyButton text={message.content} />
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void toggleSpeak(message)}
+                              disabled={isTtsLoading}
+                              className={cn(
+                                'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors hover:bg-white/[0.06]',
+                                isSpeaking ? 'text-accent' : 'text-muted-foreground hover:text-foreground',
+                              )}
+                              aria-label={isSpeaking ? 'Stop audio' : 'Listen with Sarvam Voice'}
+                            >
+                              {isTtsLoading ? (
+                                <LoaderCircle className="size-3 animate-spin" />
+                              ) : isSpeaking ? (
+                                <Square className="size-2.5 fill-current" />
+                              ) : (
+                                <Volume2 className="size-3" />
+                              )}
+                              {isTtsLoading ? 'Loading' : isSpeaking ? 'Stop' : 'Listen'}
+                            </button>
+                            <CopyButton text={message.content} />
+                          </div>
                         </div>
                         <div className="glass-inset rounded-2xl rounded-tl-md px-4 py-3.5">
                           <ChatMarkdown content={message.content} />
@@ -456,7 +680,9 @@ export function ChatView() {
                     </span>
                     <div className="glass-inset inline-flex items-center gap-2 rounded-2xl rounded-tl-md px-4 py-3 text-sm text-muted-foreground">
                       <LoaderCircle className="size-3.5 animate-spin text-accent" />
-                      {webSearchMode === 'off' ? 'Sarvam AI is thinking…' : 'Checking live web & thinking…'}
+                      {webSearchMode === 'off'
+                        ? `${activeProviderLabel} is thinking…`
+                        : `Checking live web & asking ${activeProviderLabel}…`}
                     </div>
                   </div>
                 ) : null}
@@ -474,10 +700,10 @@ export function ChatView() {
 
           <div className="border-t border-border bg-background/40 p-3 sm:p-4">
             <div className="mx-auto max-w-3xl space-y-2">
-              {sarvamReady === false ? (
+              {activeProviderMissing ? (
                 <Notice tone="warning" icon={<CircleAlert />}>
-                  Sarvam AI is not configured on this server yet. Add the <code className="font-mono">Sarvamapikey</code>{' '}
-                  environment variable in Vercel (case-sensitive) and redeploy.
+                  {activeProviderLabel} is not configured on this server yet. Switch models above or add the missing key
+                  in Vercel Environment Variables.
                 </Notice>
               ) : null}
               {sendError ? (
@@ -485,13 +711,42 @@ export function ChatView() {
                   {sendError}
                 </Notice>
               ) : null}
-              <div className="glass-inset flex items-end gap-2 rounded-2xl p-2 pl-4 focus-within:border-accent/45">
+              <div className="glass-inset flex items-end gap-2 rounded-2xl p-2 pl-3 focus-within:border-accent/45">
+                <button
+                  type="button"
+                  onClick={() => void toggleRecording()}
+                  disabled={sending || transcribing}
+                  aria-label={recording ? 'Stop voice recording' : 'Speak with Sarvam Voice'}
+                  title={recording ? 'Tap to stop recording and transcribe' : 'Speak with Sarvam Voice (English & Indian languages)'}
+                  className={cn(
+                    'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-all disabled:opacity-50',
+                    recording
+                      ? 'animate-pulse border-destructive/60 bg-destructive/20 text-destructive'
+                      : transcribing
+                        ? 'border-accent/40 bg-accent/15 text-accent'
+                        : 'border-white/10 bg-white/[0.03] text-muted-foreground hover:border-accent/40 hover:text-foreground',
+                  )}
+                >
+                  {transcribing ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : recording ? (
+                    <Square className="size-3.5 fill-current" />
+                  ) : (
+                    <Mic className="size-4" />
+                  )}
+                </button>
                 <textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Message MissionZero Chat… (Enter to send, Shift+Enter for new line)"
+                  placeholder={
+                    recording
+                      ? 'Listening… tap Stop when finished speaking'
+                      : transcribing
+                        ? 'Transcribing with Sarvam Voice…'
+                        : 'Message MissionZero Chat… (Enter to send, Shift+Enter for new line)'
+                  }
                   rows={1}
                   maxLength={4000}
                   disabled={sending}
@@ -499,7 +754,7 @@ export function ChatView() {
                 />
                 <Button
                   size="icon-sm"
-                  disabled={!input.trim() || sending}
+                  disabled={!input.trim() || sending || recording || transcribing}
                   onClick={() => void sendMessage()}
                   aria-label="Send message"
                   className="shrink-0 rounded-xl"
@@ -507,7 +762,7 @@ export function ChatView() {
                   {sending ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
                 </Button>
               </div>
-              <div className="flex items-center justify-between gap-2 px-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -527,7 +782,7 @@ export function ChatView() {
                   </button>
                 </div>
                 <p className="font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground/75 uppercase">
-                  Sarvam AI + Tavily live web
+                  Sarvam Voice (saaras v4 · bulbul v3) + Tavily live web
                 </p>
               </div>
             </div>

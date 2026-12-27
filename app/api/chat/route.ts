@@ -9,11 +9,18 @@ import {
   listChatThreads,
   loadChatThread,
 } from '@/lib/chat/store'
+import {
+  createGeminiTextCompletion,
+  GeminiError,
+  getGeminiModel,
+  readGeminiApiKey,
+} from '@/lib/gemini/client'
 import { runWebResearch } from '@/lib/research/service'
 import { isWebResearchConfigured } from '@/lib/research/tavily'
 import {
   createChatCompletion,
   readSarvamApiKey,
+  SARVAM_MODEL,
   SarvamError,
   type ChatTurn,
 } from '@/lib/sarvam/client'
@@ -25,6 +32,8 @@ export const maxDuration = 60
 const MAX_MESSAGE_CHARS = 4000
 const MAX_HISTORY_TURNS = 20
 
+export type ChatProviderMode = 'sarvam' | 'gemini' | 'duet'
+
 export interface ChatWebSource {
   title: string
   url: string
@@ -32,8 +41,8 @@ export interface ChatWebSource {
   publishedDate: string | null
 }
 
-function buildSystemPrompt(todayLabel: string, webContext: string | null): string {
-  const base = `You are MissionZero Chat, a helpful, clear, and concise conversational AI assistant powered by Sarvam AI.
+function buildSystemPrompt(todayLabel: string, webContext: string | null, providerLabel: string): string {
+  const base = `You are MissionZero Chat, a helpful, clear, and concise conversational AI assistant powered by ${providerLabel}.
 Today's date is ${todayLabel} (UTC).
 - Answer directly and accurately like a modern AI assistant.
 - Format responses cleanly with Markdown (headings, bullet points, numbered steps, bold key terms, and fenced code blocks when helpful).
@@ -54,10 +63,6 @@ function shouldSearchWeb(message: string, mode: 'auto' | 'on' | 'off'): boolean 
   return TIME_SENSITIVE_PATTERN.test(message)
 }
 
-/**
- * Ensures message history strictly alternates user/assistant and never starts
- * with an assistant message, preventing 400 errors after failed retries.
- */
 function normalizeHistory(history: ChatTurn[], latestUserMessage: string): ChatTurn[] {
   const combined: ChatTurn[] = [...history, { role: 'user', content: latestUserMessage }]
   const normalized: ChatTurn[] = []
@@ -75,6 +80,13 @@ function normalizeHistory(history: ChatTurn[], latestUserMessage: string): ChatT
   return normalized
 }
 
+function formatHistoryForGemini(turns: ChatTurn[]): string {
+  if (turns.length === 1) return turns[0].content
+  return turns
+    .map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.content}`)
+    .join('\n\n')
+}
+
 /** Lists the signed-in user's private MissionZero Chat threads, newest first. */
 export async function GET() {
   const userId = await requireUserId()
@@ -88,7 +100,7 @@ export async function GET() {
   }
 }
 
-/** Sends a message to Sarvam AI (with live Tavily web grounding) inside a private chat thread. */
+/** Sends a message to Sarvam AI, Gemini AI, or Duet (Gemini + Sarvam) with live Tavily grounding. */
 export async function POST(request: Request) {
   const userId = await requireUserId()
   if (!userId) return unauthorizedResponse()
@@ -107,10 +119,12 @@ export async function POST(request: Request) {
     threadId: rawThreadId,
     message: rawMessage,
     webSearch: rawWebSearch,
+    provider: rawProvider,
   } = (body ?? {}) as {
     threadId?: unknown
     message?: unknown
     webSearch?: unknown
+    provider?: unknown
   }
 
   if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
@@ -129,15 +143,27 @@ export async function POST(request: Request) {
 
   const webSearchMode: 'auto' | 'on' | 'off' =
     rawWebSearch === 'on' || rawWebSearch === 'off' ? rawWebSearch : 'auto'
+  const provider: ChatProviderMode =
+    rawProvider === 'gemini' || rawProvider === 'duet' ? rawProvider : 'sarvam'
 
-  if (!readSarvamApiKey()) {
-    console.error('[chat] Sarvamapikey is missing in this server environment.')
+  const hasSarvam = Boolean(readSarvamApiKey())
+  const hasGemini = Boolean(readGeminiApiKey())
+
+  if (provider === 'sarvam' && !hasSarvam) {
     return NextResponse.json(
-      {
-        ok: false,
-        error: 'not_configured',
-        message: 'Sarvam AI is not configured on this server. Add the Sarvamapikey environment variable in Vercel (case-sensitive) and redeploy.',
-      },
+      { ok: false, error: 'not_configured', message: 'Sarvam AI is not configured on this server (missing Sarvamapikey).' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  if (provider === 'gemini' && !hasGemini) {
+    return NextResponse.json(
+      { ok: false, error: 'not_configured', message: 'Gemini AI is not configured on this server (missing GEMINI_API_KEY).' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  if (provider === 'duet' && !hasSarvam && !hasGemini) {
+    return NextResponse.json(
+      { ok: false, error: 'not_configured', message: 'Neither Gemini AI nor Sarvam AI is configured on this server.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -180,7 +206,6 @@ export async function POST(request: Request) {
     timeZone: 'UTC',
   })
 
-  // Optional live Tavily web grounding for up-to-date answers.
   let webSources: ChatWebSource[] = []
   let webContext: string | null = null
   if (shouldSearchWeb(message, webSearchMode) && isWebResearchConfigured()) {
@@ -211,25 +236,94 @@ export async function POST(request: Request) {
     }
   }
 
-  const turns: ChatTurn[] = [
-    { role: 'system', content: buildSystemPrompt(todayLabel, webContext) },
-    ...normalizeHistory(existingMessages, message),
-  ]
+  const dialogTurns = normalizeHistory(existingMessages, message)
+  let replyText = ''
+  let replyModel: string = SARVAM_MODEL
 
-  let completion
   try {
-    completion = await createChatCompletion({ messages: turns, maxTokens: 2048, timeoutMs: 42_000 })
+    if (provider === 'sarvam') {
+      const system = buildSystemPrompt(todayLabel, webContext, 'Sarvam AI')
+      const res = await createChatCompletion({
+        messages: [{ role: 'system', content: system }, ...dialogTurns],
+        maxTokens: 2048,
+        timeoutMs: 42_000,
+      })
+      replyText = res.text
+      replyModel = res.model
+    } else if (provider === 'gemini') {
+      const system = buildSystemPrompt(todayLabel, webContext, 'Google Gemini')
+      const res = await createGeminiTextCompletion({
+        system,
+        user: formatHistoryForGemini(dialogTurns),
+        maxTokens: 2048,
+        timeoutMs: 40_000,
+      })
+      replyText = res.text.trim()
+      replyModel = getGeminiModel()
+    } else {
+      // Duet mode: Gemini drafts, then Sarvam AI reviews and polishes.
+      const system = buildSystemPrompt(todayLabel, webContext, 'Gemini AI + Sarvam AI (Duet)')
+      let draft: string | null = null
+      if (hasGemini) {
+        try {
+          const g = await createGeminiTextCompletion({
+            system,
+            user: formatHistoryForGemini(dialogTurns),
+            maxTokens: 2048,
+            timeoutMs: 22_000,
+          })
+          draft = g.text.trim()
+        } catch (err) {
+          console.warn('[chat] Duet Gemini draft failed; falling back to Sarvam:', err instanceof Error ? err.message : err)
+        }
+      }
+      if (draft && hasSarvam) {
+        try {
+          const s = await createChatCompletion({
+            messages: [
+              {
+                role: 'system',
+                content: `${system}\n\nYou are the review partner. Polish and verify Gemini's draft below for accuracy, clarity, and natural fluency (especially Indian languages). Return ONLY the final improved answer.`,
+              },
+              {
+                role: 'user',
+                content: `User question:\n${message}\n\nDraft from Gemini AI:\n${draft}`,
+              },
+            ],
+            maxTokens: 2048,
+            timeoutMs: 22_000,
+          })
+          replyText = s.text
+          replyModel = 'Gemini + Sarvam'
+        } catch (err) {
+          console.warn('[chat] Duet Sarvam review failed; keeping Gemini draft:', err instanceof Error ? err.message : err)
+          replyText = draft
+          replyModel = getGeminiModel()
+        }
+      } else if (draft) {
+        replyText = draft
+        replyModel = getGeminiModel()
+      } else {
+        const s = await createChatCompletion({
+          messages: [{ role: 'system', content: system }, ...dialogTurns],
+          maxTokens: 2048,
+          timeoutMs: 40_000,
+        })
+        replyText = s.text
+        replyModel = s.model
+      }
+    }
   } catch (error) {
-    if (error instanceof SarvamError) {
-      console.error(`[chat] Sarvam error (${error.code}, http=${error.httpStatus}, upstream=${error.upstreamStatus ?? 'n/a'}): ${error.message}`)
+    if (error instanceof SarvamError || error instanceof GeminiError) {
+      console.error(`[chat] Provider error (${provider}, ${error.code}): ${error.message}`)
       return NextResponse.json(
         { ok: false, error: error.code, message: error.message },
         { status: error.httpStatus, headers: { 'Cache-Control': 'no-store' } },
       )
     }
-    console.error('[chat] Unexpected Sarvam error:', error instanceof Error ? error.message : error)
+    console.error('[chat] Unexpected provider error:', error instanceof Error ? error.message : error)
     return NextResponse.json(
-      { ok: false, error: 'chat_failed', message: 'Sarvam AI could not answer right now. Please try again.' },
+      { ok: false, error: 'chat_failed', message: 'The AI provider could not answer right now. Please try again.' },
       { status: 502, headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -251,8 +345,8 @@ export async function POST(request: Request) {
       threadId,
       userId,
       role: 'assistant',
-      content: completion.text,
-      model: completion.model,
+      content: replyText,
+      model: replyModel,
     })
     const thread = await loadChatThread(threadId, userId)
     return NextResponse.json(
@@ -292,15 +386,15 @@ export async function POST(request: Request) {
       id: `msg_a_${Date.now() + 1}`,
       threadId: fallbackThreadId,
       role: 'assistant' as const,
-      content: completion.text,
-      model: completion.model,
+      content: replyText,
+      model: replyModel,
       createdAt: new Date(Date.now() + 1).toISOString(),
     }
     return NextResponse.json(
       {
         ok: true,
         persisted: false,
-        saveWarning: `Reply received from Sarvam AI, but chat history could not be saved (code: ${pgCode}).`,
+        saveWarning: `Reply received, but chat history could not be saved (code: ${pgCode}).`,
         threadId: threadId ?? undefined,
         userMessage,
         assistantMessage,
