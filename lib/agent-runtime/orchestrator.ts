@@ -22,13 +22,13 @@ import { buildResearchQueries, researchMission } from './research'
 import { loadRun, saveGeneratedFile, saveRun, setRunFilesVerified } from './store'
 import { toFileInspection, verifyDeliverables } from './verification'
 
-const RUN_BUDGET_MS = 240_000
+const RUN_BUDGET_MS = 270_000
 const MAX_REVISIONS = 2
 const PLANNING_TIMEOUT_MS = 45_000
 const RESEARCH_TIMEOUT_MS = 50_000
 const RESEARCH_WEB_TIMEOUT_MS = 30_000
 const RESEARCH_MAX_SOURCES = 6
-const CREATION_TIMEOUT_MS = 65_000
+const CREATION_TIMEOUT_MS = 90_000
 const VERIFICATION_TIMEOUT_MS = 50_000
 const MIN_CALL_BUDGET_MS = 8_000
 const MAX_EVENT_CHARS = 600

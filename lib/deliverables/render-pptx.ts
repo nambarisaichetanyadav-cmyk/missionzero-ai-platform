@@ -132,17 +132,25 @@ function pickTheme(source: string, hasIndic: boolean): DeckTheme {
   return THEMES.carbon
 }
 
+function stripInvalidXmlChars(value: string): string {
+  // Remove XML 1.0 illegal control characters that break PowerPoint / JSZip parsers.
+  return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+}
+
 function sanitizeDeck(deck: DeckContent, ctx: RenderContext): DeckContent {
   const slides = (deck.slides ?? [])
     .map((slide) => ({
-      title: String(slide.title ?? '').trim().slice(0, 140),
-      bullets: (slide.bullets ?? []).map((bullet) => String(bullet).trim()).filter(Boolean).slice(0, 7),
-      notes: String(slide.notes ?? '').trim().slice(0, 600),
+      title: stripInvalidXmlChars(String(slide.title ?? '')).trim().slice(0, 140),
+      bullets: (slide.bullets ?? [])
+        .map((bullet) => stripInvalidXmlChars(String(bullet)).trim())
+        .filter(Boolean)
+        .slice(0, 7),
+      notes: stripInvalidXmlChars(String(slide.notes ?? '')).trim().slice(0, 600),
     }))
     .filter((slide) => slide.title.length > 0)
   return {
-    title: String(deck.title ?? '').trim() || ctx.title,
-    subtitle: String(deck.subtitle ?? '').trim() || ctx.subtitle,
+    title: stripInvalidXmlChars(String(deck.title ?? '')).trim() || ctx.title,
+    subtitle: stripInvalidXmlChars(String(deck.subtitle ?? '')).trim() || ctx.subtitle,
     slides,
   }
 }

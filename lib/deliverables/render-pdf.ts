@@ -102,15 +102,27 @@ function resolveFonts(doc: PDFKit.PDFDocument, text: string): FontSet {
 
 const INDIC_RUN_SPLIT = /([\u0900-\u0DFF\u200C\u200D]+)/g
 
+function stripPdfControlChars(value: string): string {
+  return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+}
+
+function measureTextFont(fonts: FontSet, text: string, bold: boolean): string {
+  const hasIndic = /[\u0900-\u0DFF]/.test(text)
+  if (!fonts.hasLatin && !hasIndic) return bold ? 'Helvetica-Bold' : 'Helvetica'
+  return bold ? fonts.bold : fonts.body
+}
+
 function drawMixedText(
   doc: PDFKit.PDFDocument,
-  text: string,
+  rawText: string,
   x: number,
   y: number,
   options: PDFKit.Mixins.TextOptions,
   fonts: FontSet,
   bold: boolean,
 ) {
+  const text = stripPdfControlChars(rawText)
+  if (!text) return
   const indicFont = bold ? fonts.bold : fonts.body
   const latinFont = bold ? 'Helvetica-Bold' : 'Helvetica'
   if (fonts.hasLatin || !/[\u0900-\u0DFF]/.test(text)) {
@@ -119,6 +131,11 @@ function drawMixedText(
   }
   const parts = text.split(INDIC_RUN_SPLIT).filter((part) => part.length > 0)
   if (parts.length === 0) return
+  // Keep lineBreak: false segments safe without leaving PDFKit in an open continued state.
+  if (options.lineBreak === false) {
+    doc.font(indicFont).text(text, x, y, options)
+    return
+  }
   parts.forEach((part, index) => {
     const isIndicRun = /[\u0900-\u0DFF]/.test(part)
     const isLast = index === parts.length - 1
@@ -302,11 +319,12 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
 
       doc.font(fonts.body).fontSize(fontSizes)
       const natural = safeHeaders.map((header, index) => {
-        doc.font(fonts.bold).fontSize(fontSizes)
-        let widest = doc.widthOfString(header)
-        doc.font(fonts.body).fontSize(fontSizes)
+        doc.font(measureTextFont(fonts, header, true)).fontSize(fontSizes)
+        let widest = doc.widthOfString(stripPdfControlChars(header))
         for (const row of safeRows) {
-          widest = Math.max(widest, doc.widthOfString(row[index] ?? ''))
+          const cell = stripPdfControlChars(row[index] ?? '')
+          doc.font(measureTextFont(fonts, cell, false)).fontSize(fontSizes)
+          widest = Math.max(widest, doc.widthOfString(cell))
         }
         return Math.min(190, Math.max(46, widest + padX * 2 + 4))
       })
@@ -315,10 +333,11 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       const widths = natural.map((value) => value * scale)
 
       const rowHeight = (cells: string[], bold: boolean) => {
-        doc.font(bold ? fonts.bold : fonts.body).fontSize(fontSizes)
         let tallest = 14
         cells.forEach((cell, index) => {
-          const height = doc.heightOfString(cell || ' ', { width: widths[index] - padX * 2, lineGap: 1 })
+          const cleanCell = stripPdfControlChars(cell || ' ')
+          doc.font(measureTextFont(fonts, cleanCell, bold)).fontSize(fontSizes)
+          const height = doc.heightOfString(cleanCell, { width: widths[index] - padX * 2, lineGap: 1 })
           tallest = Math.max(tallest, height)
         })
         return Math.min(tallest + padY * 2, BOTTOM_LIMIT - TOP - padY * 2)

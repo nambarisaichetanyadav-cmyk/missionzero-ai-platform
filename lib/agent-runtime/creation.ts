@@ -123,15 +123,20 @@ function parseDeck(raw: unknown, spec: DeliverableSpec): DeckContent {
   const title = readText(raw.title).slice(0, 140) || spec.name.replace(/\.[a-z]+$/i, '')
   const subtitle = readText(raw.subtitle).slice(0, 260)
   const rawSlides = Array.isArray(raw.slides) ? raw.slides : []
+  const targetContentSlides = Math.max(1, (spec.minSlides || 6) - 1)
   const slides: DeckContent['slides'] = []
   for (const item of rawSlides) {
     if (!isRecord(item)) continue
     const slideTitle = readText(item.title).slice(0, 160)
     const bullets = readList(item.bullets, 6)
     if (!slideTitle) continue
-    // The cover slide is rendered separately; drop any slide the model still
-    // addressed as a title/cover slide so it cannot duplicate the cover.
-    if (/^(title|cover|opening)\s*(slide|page)?$/i.test(slideTitle.trim())) continue
+    // Drop a redundant "Title Slide" / "Cover" slide only when we still meet the requested count.
+    if (
+      /^(title|cover|opening)\s*(slide|page)?$/i.test(slideTitle.trim()) &&
+      rawSlides.length > targetContentSlides
+    ) {
+      continue
+    }
     slides.push({ title: slideTitle, bullets, notes: readText(item.notes).slice(0, 700) })
   }
   if (slides.length === 0) {
@@ -166,7 +171,7 @@ async function generateContent(input: CreationRequest): Promise<DeliverableConte
         '',
         'Return the structured deck now.',
       ].join('\n'),
-      maxTokens: input.attempt > 1 ? 4600 : 3800,
+      maxTokens: input.attempt > 1 ? 8192 : 7000,
       timeoutMs: input.timeoutMs,
     })
     input.onProvider?.(completion)
@@ -215,7 +220,7 @@ async function generateContent(input: CreationRequest): Promise<DeliverableConte
       '',
       isCsv ? 'Write the complete CSV file now. Output only the CSV.' : 'Write the complete file contents now. Output only the file.',
     ].join('\n'),
-    maxTokens: input.attempt > 1 ? 6400 : 5600,
+    maxTokens: input.attempt > 1 ? 8192 : 7200,
     timeoutMs: input.timeoutMs,
   })
   input.onProvider?.(completion)
