@@ -48,7 +48,8 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
   ]
     .filter(Boolean)
     .join('\n\n')
-  const fontFace = /[\u0900-\u0DFF]/.test(`${logicalText} ${ctx.missionTitle}`) ? 'Nirmala UI' : 'Calibri'
+  const hasIndic = /[\u0900-\u0DFF]/.test(`${logicalText} ${ctx.missionTitle}`)
+  const fontFace = hasIndic ? 'Nirmala UI' : 'Calibri'
 
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -144,16 +145,17 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
       valign: 'top',
       bullet: { type: 'bullet', characterCode: '25CF', indent: 18 },
       paraSpaceAfter: 12,
-      lineSpacingMultiple: 1.08,
+      lineSpacingMultiple: hasIndic ? 1.28 : 1.08,
       fit: 'shrink',
     })
     if (slide.notes) page.addNotes(slide.notes)
-    page.addText('MissionZero', { x: 0.68, y: 7.03, w: 3, h: 0.25, fontSize: 9, color: MUTED })
+    page.addText('MissionZero', { x: 0.68, y: 7.03, w: 3, h: 0.25, fontFace: 'Calibri', fontSize: 9, color: MUTED })
     page.addText(`${index + 2} / ${deck.slides.length + 1}`, {
       x: 11.6,
       y: 7.03,
       w: 1.05,
       h: 0.25,
+      fontFace: 'Calibri',
       fontSize: 9,
       color: MUTED,
       align: 'right',

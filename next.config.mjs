@@ -12,6 +12,7 @@ const nextConfig = {
   // The PDF renderer reads embedded Indic fonts at runtime from this folder.
   outputFileTracingIncludes: {
     '/api/missions': ['./lib/deliverables/fonts/**/*'],
+    '/api/missions/[id]': ['./lib/deliverables/fonts/**/*'],
   },
   async headers() {
     return [

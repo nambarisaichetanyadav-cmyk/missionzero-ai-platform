@@ -42,11 +42,21 @@ function fontDir(): string {
 }
 
 function detectScript(text: string): 'latin' | 'devanagari' | 'bengali' | 'tamil' | 'telugu' {
-  if (/[\u0980-\u09FF]/.test(text)) return 'bengali'
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'tamil'
-  if (/[\u0C00-\u0C7F]/.test(text)) return 'telugu'
-  if (/[\u0900-\u097F]/.test(text)) return 'devanagari'
-  return 'latin'
+  const counts: Record<'devanagari' | 'bengali' | 'tamil' | 'telugu', number> = {
+    devanagari: (text.match(/[\u0900-\u097F]/g) ?? []).length,
+    bengali: (text.match(/[\u0980-\u09FF]/g) ?? []).length,
+    tamil: (text.match(/[\u0B80-\u0BFF]/g) ?? []).length,
+    telugu: (text.match(/[\u0C00-\u0C7F]/g) ?? []).length,
+  }
+  let best: 'latin' | 'devanagari' | 'bengali' | 'tamil' | 'telugu' = 'latin'
+  let max = 0
+  for (const [script, count] of Object.entries(counts) as ['devanagari' | 'bengali' | 'tamil' | 'telugu', number][]) {
+    if (count > max) {
+      max = count
+      best = script
+    }
+  }
+  return best
 }
 
 function resolveFonts(doc: PDFKit.PDFDocument, text: string): FontSet {
@@ -102,6 +112,9 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
     const fontSet = resolveFonts(doc, `${logicalText} ${ctx.missionTitle}`)
     fonts.body = fontSet.body
     fonts.bold = fontSet.bold
+    const isIndic = fontSet.body !== 'Helvetica'
+    const bodyLineGap = isIndic ? 4.5 : 3
+    const listLineGap = isIndic ? 3.5 : 2.5
 
     let y = TOP
 
@@ -149,9 +162,9 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       const indent = options.indent ?? 0
       const width = CONTENT_WIDTH - indent
       doc.font(fonts.body).fontSize(size)
-      const height = doc.heightOfString(text, { width, lineGap: 3 })
+      const height = doc.heightOfString(text, { width, lineGap: bodyLineGap })
       ensureSpace(height + 4)
-      doc.fillColor(options.color ?? BODY).text(text, LEFT + indent, y, { width, lineGap: 3, align: 'left' })
+      doc.fillColor(options.color ?? BODY).text(text, LEFT + indent, y, { width, lineGap: bodyLineGap, align: 'left' })
       y += height + 9
     }
 
@@ -190,7 +203,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       const width = CONTENT_WIDTH - indent
       items.forEach((item, index) => {
         doc.font(fonts.body).fontSize(10)
-        const height = doc.heightOfString(item, { width, lineGap: 2.5 })
+        const height = doc.heightOfString(item, { width, lineGap: listLineGap })
         ensureSpace(height + 6)
         if (ordered) {
           doc.font(fonts.bold).fontSize(9.5).fillColor(ACCENT_DARK)
@@ -199,7 +212,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
           doc.save().circle(LEFT + 4.5, y + 5.2, 1.7).fill(ACCENT).restore()
         }
         doc.font(fonts.body).fontSize(10).fillColor(BODY)
-        doc.text(item, LEFT + indent, y, { width, lineGap: 2.5 })
+        doc.text(item, LEFT + indent, y, { width, lineGap: listLineGap })
         y += height + 5
       })
       y += 5
@@ -210,12 +223,12 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
       const paddingY = 10
       const width = CONTENT_WIDTH - paddingX - 12
       doc.font(fonts.body).fontSize(9.8)
-      const height = doc.heightOfString(text, { width, lineGap: 2.5 }) + paddingY * 2
+      const height = doc.heightOfString(text, { width, lineGap: listLineGap }) + paddingY * 2
       ensureSpace(height + 8)
       doc.save().roundedRect(LEFT, y, CONTENT_WIDTH, height, 5).fill(SOFT).restore()
       doc.save().roundedRect(LEFT, y, 3.2, height, 1.6).fill(ACCENT).restore()
       doc.font(fonts.body).fontSize(9.8).fillColor(BODY)
-      doc.text(text, LEFT + paddingX + 4, y + paddingY, { width, lineGap: 2.5 })
+      doc.text(text, LEFT + paddingX + 4, y + paddingY, { width, lineGap: listLineGap })
       y += height + 12
     }
 
