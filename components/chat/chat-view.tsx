@@ -24,6 +24,8 @@ import { Button } from '@/components/ui/button'
 import { Notice, Panel } from '@/components/ui/panel'
 import { ApiError, apiGet } from '@/lib/api-client'
 import type { ChatMessageDTO, ChatThreadDetail, ChatThreadSummary } from '@/lib/chat/store'
+import { fetchIntegrationStatus } from '@/lib/integrations/status-client'
+import type { IntegrationStatus } from '@/lib/integrations/types'
 import { cn } from '@/lib/utils'
 
 interface ThreadsResponse {
@@ -78,6 +80,13 @@ export function ChatView() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const { data: statusData } = useSWR<IntegrationStatus>(
+    isLoaded && userId ? '/api/system/status' : null,
+    fetchIntegrationStatus,
+    { revalidateOnFocus: true },
+  )
+  const sarvamReady = statusData ? statusData.providers.sarvamConfigured : null
 
   const threadsKey = isLoaded && userId ? (['/api/chat', userId] as const) : null
   const {
@@ -160,9 +169,6 @@ export function ChatView() {
         | null
 
       if (!response.ok || !payload?.ok || !payload.threadId) {
-        if (payload?.threadId && !activeThreadId) {
-          setActiveThreadId(payload.threadId)
-        }
         throw new Error(payload?.message || `Chat request failed (HTTP ${response.status}).`)
       }
 
@@ -409,6 +415,12 @@ export function ChatView() {
 
           <div className="border-t border-border bg-background/40 p-3 sm:p-4">
             <div className="mx-auto max-w-3xl space-y-2">
+              {sarvamReady === false ? (
+                <Notice tone="warning" icon={<CircleAlert />}>
+                  Sarvam AI is not configured on this server yet. Add the <code className="font-mono">Sarvamapikey</code>{' '}
+                  environment variable in Vercel (case-sensitive) and redeploy.
+                </Notice>
+              ) : null}
               {sendError ? (
                 <Notice tone="warning" icon={<CircleAlert />}>
                   {sendError}

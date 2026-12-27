@@ -9,7 +9,12 @@ import {
   listChatThreads,
   loadChatThread,
 } from '@/lib/chat/store'
-import { createChatCompletion, SarvamError, type ChatTurn } from '@/lib/sarvam/client'
+import {
+  createChatCompletion,
+  readSarvamApiKey,
+  SarvamError,
+  type ChatTurn,
+} from '@/lib/sarvam/client'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,6 +28,28 @@ const SYSTEM_PROMPT = `You are MissionZero Chat, a helpful, clear, and concise c
 - Format responses cleanly with Markdown (headings, bullet points, numbered steps, bold key terms, and fenced code blocks when helpful).
 - Fluently understand and reply in the user's language (English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia, or mixed).
 - Never claim to have sent emails, modified external apps, or browsed the live web in this chat unless the user pastes the content here.`
+
+/**
+ * Ensures message history strictly alternates user/assistant and never starts
+ * with an assistant message, preventing 400 errors after failed retries.
+ */
+function normalizeHistory(history: ChatTurn[], latestUserMessage: string): ChatTurn[] {
+  const combined: ChatTurn[] = [...history, { role: 'user', content: latestUserMessage }]
+  const normalized: ChatTurn[] = []
+
+  for (const turn of combined) {
+    if (turn.role !== 'user' && turn.role !== 'assistant') continue
+    if (normalized.length === 0 && turn.role === 'assistant') continue
+    const prev = normalized[normalized.length - 1]
+    if (prev && prev.role === turn.role) {
+      // Replace consecutive same-role message on retry so roles always alternate.
+      normalized[normalized.length - 1] = turn
+    } else {
+      normalized.push(turn)
+    }
+  }
+  return normalized
+}
 
 /** Lists the signed-in user's private MissionZero Chat threads, newest first. */
 export async function GET() {
@@ -71,13 +98,26 @@ export async function POST(request: Request) {
     )
   }
 
+  // Fail fast before writing anything to the database if Sarvam is not configured.
+  if (!readSarvamApiKey()) {
+    console.error('[chat] Sarvamapikey is missing in this server environment.')
+    return NextResponse.json(
+      {
+        ok: false,
+        error: 'not_configured',
+        message: 'Sarvam AI is not configured on this server. Add the Sarvamapikey environment variable in Vercel (case-sensitive) and redeploy.',
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
   try {
     await ensureUserRecord(userId)
   } catch (error) {
     return routeErrorResponse(error, 'Could not sync user record', 'Unable to start chat right now. Please try again.')
   }
 
-  let threadId: string
+  let threadId: string | null = null
   let existingMessages: ChatTurn[] = []
   let isFirstMessage = false
 
@@ -96,58 +136,49 @@ export async function POST(request: Request) {
         role: m.role,
         content: m.content,
       }))
-    } else {
-      const created = await createChatThread(userId, deriveThreadTitle(message))
-      threadId = created.id
-      isFirstMessage = true
     }
   } catch (error) {
     return routeErrorResponse(error, 'Could not prepare chat thread', 'Could not open this conversation right now.')
   }
 
-  let userMessage
+  const turns: ChatTurn[] = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...normalizeHistory(existingMessages, message),
+  ]
+
+  // Call Sarvam AI before persisting so failed calls never leave orphan empty chats
+  // or consecutive user turns in the database.
+  let completion
   try {
-    userMessage = await appendChatMessage({
+    completion = await createChatCompletion({ messages: turns, maxTokens: 2048, timeoutMs: 50_000 })
+  } catch (error) {
+    if (error instanceof SarvamError) {
+      console.error(`[chat] Sarvam error (${error.code}, http=${error.httpStatus}, upstream=${error.upstreamStatus ?? 'n/a'}): ${error.message}`)
+      return NextResponse.json(
+        { ok: false, error: error.code, message: error.message },
+        { status: error.httpStatus, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    console.error('[chat] Unexpected Sarvam error:', error instanceof Error ? error.message : error)
+    return NextResponse.json(
+      { ok: false, error: 'chat_failed', message: 'Sarvam AI could not answer right now. Please try again.' },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
+  try {
+    if (!threadId) {
+      const created = await createChatThread(userId, deriveThreadTitle(message))
+      threadId = created.id
+      isFirstMessage = true
+    }
+    const userMessage = await appendChatMessage({
       threadId,
       userId,
       role: 'user',
       content: message,
       updateTitle: isFirstMessage ? deriveThreadTitle(message) : undefined,
     })
-  } catch (error) {
-    return routeErrorResponse(error, 'Could not save user message', 'Your message could not be saved. Please try again.')
-  }
-
-  const turns: ChatTurn[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...existingMessages,
-    { role: 'user', content: message },
-  ]
-
-  let completion
-  try {
-    completion = await createChatCompletion({ messages: turns, maxTokens: 2048, timeoutMs: 45_000 })
-  } catch (error) {
-    if (error instanceof SarvamError) {
-      return NextResponse.json(
-        { ok: false, error: error.code, message: error.message, threadId, userMessage },
-        { status: error.httpStatus, headers: { 'Cache-Control': 'no-store' } },
-      )
-    }
-    console.error('[chat] Unexpected Sarvam error:', error instanceof Error ? error.message : error)
-    return NextResponse.json(
-      {
-        ok: false,
-        error: 'chat_failed',
-        message: 'Sarvam AI could not answer right now. Please try again.',
-        threadId,
-        userMessage,
-      },
-      { status: 502, headers: { 'Cache-Control': 'no-store' } },
-    )
-  }
-
-  try {
     const assistantMessage = await appendChatMessage({
       threadId,
       userId,
@@ -161,6 +192,6 @@ export async function POST(request: Request) {
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
-    return routeErrorResponse(error, 'Could not save assistant reply', 'Sarvam replied, but the message could not be saved.')
+    return routeErrorResponse(error, 'Could not save chat turn', 'Sarvam replied, but the conversation could not be saved.')
   }
 }
