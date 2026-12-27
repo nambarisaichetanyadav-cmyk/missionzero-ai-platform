@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { chatMessages, chatThreads, type ChatMessageRow, type ChatThreadRow } from '@/lib/db/schema'
+import { chatMessages, chatThreads, type ChatMessageRow, type ChatMessageSource, type ChatThreadRow } from '@/lib/db/schema'
 
 export const CHAT_ID_PATTERN = /^chat_[a-z0-9]{6,32}$/
 
@@ -19,7 +19,7 @@ export async function ensureChatSchema(): Promise<void> {
       try {
         await Promise.all([
           db.execute(sql`SELECT "id", "user_id", "title", "created_at", "updated_at" FROM "chat_threads" LIMIT 0`),
-          db.execute(sql`SELECT "id", "thread_id", "user_id", "role", "content", "model", "created_at" FROM "chat_messages" LIMIT 0`),
+          db.execute(sql`SELECT "id", "thread_id", "user_id", "role", "content", "model", "sources", "latency_ms", "created_at" FROM "chat_messages" LIMIT 0`),
         ])
         return
       } catch {
@@ -55,6 +55,8 @@ export async function ensureChatSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "role" text DEFAULT 'user' NOT NULL`)
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "content" text DEFAULT '' NOT NULL`)
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "model" text`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "sources" jsonb`)
+      await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "latency_ms" integer`)
       await db.execute(sql`ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "created_at" timestamp with time zone DEFAULT now() NOT NULL`)
       // Relax NOT NULL on any legacy columns (e.g. old `conversation_id`) without deleting data.
       await db.execute(sql`
@@ -70,7 +72,7 @@ export async function ensureChatSchema(): Promise<void> {
               AND (
                 (table_name = 'chat_threads' AND column_name NOT IN ('id', 'user_id', 'title', 'created_at', 'updated_at'))
                 OR
-                (table_name = 'chat_messages' AND column_name NOT IN ('id', 'thread_id', 'user_id', 'role', 'content', 'model', 'created_at'))
+                (table_name = 'chat_messages' AND column_name NOT IN ('id', 'thread_id', 'user_id', 'role', 'content', 'model', 'sources', 'latency_ms', 'created_at'))
               )
           LOOP
             EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN %I DROP NOT NULL', 'public', rec.table_name, rec.column_name);
@@ -97,12 +99,16 @@ export interface ChatThreadSummary {
   messageCount?: number
 }
 
+export type { ChatMessageSource }
+
 export interface ChatMessageDTO {
   id: string
   threadId: string
   role: 'user' | 'assistant'
   content: string
   model: string | null
+  sources?: ChatMessageSource[]
+  latencyMs?: number | null
   createdAt: string
 }
 
@@ -125,12 +131,20 @@ function rowToThread(row: ChatThreadRow): ChatThreadSummary {
 }
 
 function rowToMessage(row: ChatMessageRow): ChatMessageDTO {
+  const sources = Array.isArray(row.sources)
+    ? row.sources.filter(
+        (s): s is ChatMessageSource =>
+          Boolean(s && typeof s.url === 'string' && s.url.length > 0 && typeof s.title === 'string'),
+      )
+    : []
   return {
     id: row.id,
     threadId: row.threadId,
     role: row.role,
     content: row.content,
     model: row.model ?? null,
+    ...(sources.length > 0 ? { sources } : {}),
+    latencyMs: typeof row.latencyMs === 'number' ? row.latencyMs : null,
     createdAt: toIso(row.createdAt),
   }
 }
@@ -205,6 +219,8 @@ export async function appendChatMessage(input: {
   role: 'user' | 'assistant'
   content: string
   model?: string | null
+  sources?: ChatMessageSource[]
+  latencyMs?: number | null
   updateTitle?: string
 }): Promise<ChatMessageDTO> {
   await ensureChatSchema()
@@ -221,6 +237,8 @@ export async function appendChatMessage(input: {
       role: input.role,
       content: input.content,
       model: input.model ?? null,
+      sources: input.sources && input.sources.length > 0 ? input.sources : null,
+      latencyMs: typeof input.latencyMs === 'number' ? Math.max(0, Math.round(input.latencyMs)) : null,
       createdAt: now,
     })
     .returning()

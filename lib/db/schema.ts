@@ -122,6 +122,13 @@ export const chatThreads = pgTable(
   (table) => [index('chat_threads_user_updated_idx').on(table.userId, table.updatedAt)],
 )
 
+export interface ChatMessageSource {
+  title: string
+  url: string
+  domain: string | null
+  publishedDate: string | null
+}
+
 export const chatMessages = pgTable(
   'chat_messages',
   {
@@ -135,6 +142,8 @@ export const chatMessages = pgTable(
     role: text('role').$type<'user' | 'assistant'>().notNull(),
     content: text('content').notNull(),
     model: text('model'),
+    sources: jsonb('sources').$type<ChatMessageSource[] | null>(),
+    latencyMs: integer('latency_ms'),
     createdAt: createdAtColumn(),
   },
   (table) => [

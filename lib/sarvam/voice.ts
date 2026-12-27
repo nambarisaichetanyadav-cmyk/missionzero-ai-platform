@@ -6,6 +6,25 @@ export const SARVAM_STT_MODEL = 'saaras:v4'
 export const SARVAM_TTS_MODEL = 'bulbul:v3'
 export const SARVAM_TTS_SPEAKER = 'shubh'
 
+export const SARVAM_TTS_SPEAKERS = [
+  { id: 'shubh', label: 'Shubh' },
+  { id: 'priya', label: 'Priya' },
+  { id: 'kavya', label: 'Kavya' },
+  { id: 'aditya', label: 'Aditya' },
+  { id: 'shreya', label: 'Shreya' },
+  { id: 'rohan', label: 'Rohan' },
+  { id: 'kavitha', label: 'Kavitha' },
+  { id: 'anand', label: 'Anand' },
+] as const
+
+const ALLOWED_SPEAKER_IDS = new Set<string>(SARVAM_TTS_SPEAKERS.map((s) => s.id))
+
+export function sanitizeSarvamSpeaker(value: unknown): string {
+  if (typeof value !== 'string') return SARVAM_TTS_SPEAKER
+  const normalized = value.trim().toLowerCase()
+  return ALLOWED_SPEAKER_IDS.has(normalized) ? normalized : SARVAM_TTS_SPEAKER
+}
+
 const MAX_TTS_CHARS = 2400
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,7 +152,7 @@ export async function synthesizeWithSarvam(input: {
       text: cleanText,
       target_language_code: targetLanguage,
       model: SARVAM_TTS_MODEL,
-      speaker: input.speaker || SARVAM_TTS_SPEAKER,
+      speaker: sanitizeSarvamSpeaker(input.speaker),
     }
     if (includeMp3Codec) {
       // MP3 is ~8-10x smaller than uncompressed WAV for much faster playback start.

@@ -24,8 +24,7 @@ export const metadata: Metadata = {
   description:
     'MissionZero is an autonomous AI productivity operating system. Give an instruction by text or voice, and specialised agents plan, research, create and verify a finished deliverable.',
   applicationName: 'MissionZero',
-  generator: 'v0.app',
-  keywords: ['AI agents', 'autonomous workflows', 'productivity', 'multilingual AI', 'task execution'],
+  keywords: ['AI agents', 'Sarvam AI', 'autonomous workflows', 'multilingual AI', 'task execution'],
   openGraph: {
     title: 'MissionZero — Autonomous AI execution workspace',
     description: "Don't just plan your day. Get it done.",

@@ -62,6 +62,35 @@ const PROVIDER_OPTIONS: { id: ProviderMode; label: string; hint: string }[] = [
   { id: 'duet', label: 'Duet', hint: 'Gemini drafts · Sarvam reviews & polishes' },
 ]
 
+const VOICE_SPEAKERS = [
+  { id: 'shubh', label: 'Shubh' },
+  { id: 'priya', label: 'Priya' },
+  { id: 'kavya', label: 'Kavya' },
+  { id: 'aditya', label: 'Aditya' },
+  { id: 'shreya', label: 'Shreya' },
+  { id: 'rohan', label: 'Rohan' },
+  { id: 'kavitha', label: 'Kavitha' },
+  { id: 'anand', label: 'Anand' },
+] as const
+
+function detectScriptBadge(text: string): string | null {
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'తెలుగు'
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'தமிழ்'
+  if (/[\u0900-\u097F]/.test(text)) return 'हिन्दी'
+  if (/[\u0980-\u09FF]/.test(text)) return 'বাংলা'
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'ಕನ್ನಡ'
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'മലയാളം'
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'ગુજરાતી'
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'ਪੰਜਾਬੀ'
+  if (/[\u0B00-\u0B7F]/.test(text)) return 'ଓଡ଼ିଆ'
+  return null
+}
+
+function formatLatency(ms?: number | null): string | null {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null
+  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
+}
+
 const STARTER_CARDS: { tag: string; prompt: string }[] = [
   { tag: 'Architecture', prompt: 'Explain how microservices communicate with simple examples.' },
   { tag: 'Live web', prompt: 'What is the latest GTA VI release date?' },
@@ -125,6 +154,8 @@ export function ChatView() {
   const [sourcesByMessageId, setSourcesByMessageId] = useState<Record<string, ChatWebSource[]>>({})
   const [webSearchMode, setWebSearchMode] = useState<WebSearchMode>('auto')
   const [providerMode, setProviderMode] = useState<ProviderMode>('sarvam')
+  const [speaker, setSpeaker] = useState<string>('shubh')
+  const [lastVoiceLang, setLastVoiceLang] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -231,7 +262,7 @@ export function ChatView() {
     const response = await fetch('/api/chat/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, speaker }),
     })
     const payload = (await response.json().catch(() => null)) as
       | { ok?: boolean; audioBase64?: string; mimeType?: string; message?: string }
@@ -387,11 +418,12 @@ export function ChatView() {
       form.append('file', blob, 'voice.webm')
       const response = await fetch('/api/chat/stt', { method: 'POST', body: form })
       const payload = (await response.json().catch(() => null)) as
-        | { ok?: boolean; transcript?: string; message?: string }
+        | { ok?: boolean; transcript?: string; languageCode?: string | null; message?: string }
         | null
       if (!response.ok || !payload?.ok || !payload.transcript) {
         throw new Error(payload?.message || 'Sarvam could not transcribe that recording.')
       }
+      if (payload.languageCode) setLastVoiceLang(payload.languageCode)
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${payload.transcript}` : payload.transcript!))
       textareaRef.current?.focus()
     } catch (error) {
@@ -804,6 +836,12 @@ export function ChatView() {
                   const isUser = message.role === 'user'
                   const isSpeaking = speakingId === message.id
                   const isTtsLoading = ttsLoadingId === message.id
+                  const messageSources =
+                    (Array.isArray(message.sources) && message.sources.length > 0
+                      ? message.sources
+                      : sourcesByMessageId[message.id]) ?? []
+                  const latencyLabel = formatLatency(message.latencyMs)
+                  const scriptBadge = !isUser ? detectScriptBadge(message.content) : null
                   return isUser ? (
                     <div key={message.id} className="flex justify-end">
                       <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-white/12 bg-zinc-800/90 px-4 py-2.5 text-[14.5px] leading-relaxed whitespace-pre-wrap text-white">
@@ -817,11 +855,21 @@ export function ChatView() {
                       </span>
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2">
+                          <span className="flex flex-wrap items-center gap-1.5">
                             <span className="text-xs font-semibold text-white">MissionZero AI</span>
                             {message.model ? (
                               <span className="rounded border border-white/10 bg-zinc-900 px-1.5 py-px font-mono text-[9px] tracking-[0.1em] text-zinc-400 uppercase">
                                 {message.model}
+                              </span>
+                            ) : null}
+                            {scriptBadge ? (
+                              <span className="rounded border border-positive/25 bg-positive/10 px-1.5 py-px font-mono text-[9px] text-positive">
+                                {scriptBadge}
+                              </span>
+                            ) : null}
+                            {latencyLabel ? (
+                              <span className="nums rounded border border-white/[0.08] bg-zinc-900/80 px-1.5 py-px font-mono text-[9px] text-zinc-500">
+                                {latencyLabel}
                               </span>
                             ) : null}
                           </span>
@@ -853,19 +901,19 @@ export function ChatView() {
                         <div className="border-b border-white/[0.06] pb-4">
                           <ChatMarkdown content={message.content} />
                         </div>
-                        {sourcesByMessageId[message.id]?.length ? (
+                        {messageSources.length > 0 ? (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.1em] text-muted-foreground uppercase">
+                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.1em] text-zinc-400 uppercase">
                               <Globe className="size-3 text-accent" />
-                              Sources
+                              {messageSources.length} {messageSources.length === 1 ? 'source' : 'sources'}
                             </span>
-                            {sourcesByMessageId[message.id].map((source) => (
+                            {messageSources.map((source) => (
                               <a
                                 key={source.url}
                                 href={source.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex max-w-[230px] items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-foreground/80 transition-colors hover:border-accent/40 hover:text-accent"
+                                className="inline-flex max-w-[230px] items-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
                               >
                                 <span className="truncate">{source.domain || source.title}</span>
                                 <ExternalLink className="size-2.5 shrink-0 opacity-70" />
@@ -968,26 +1016,53 @@ export function ChatView() {
                 </Button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() =>
                       setWebSearchMode((mode) => (mode === 'auto' ? 'on' : mode === 'on' ? 'off' : 'auto'))
                     }
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors',
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] uppercase transition-colors',
                       webSearchMode === 'off'
-                        ? 'border-white/10 bg-white/[0.02] text-muted-foreground hover:text-foreground'
+                        ? 'border-white/10 bg-transparent text-zinc-400 hover:text-white'
                         : 'border-accent/35 bg-accent/10 text-accent hover:bg-accent/15',
                     )}
                     title="Cycle Tavily live web search mode: Auto, On, or Off"
                   >
                     <Globe className="size-3" />
-                    Web search: {webSearchMode}
+                    Web: {webSearchMode}
                   </button>
+                  <label
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-zinc-900 px-2 py-1 font-mono text-[10px] tracking-[0.06em] text-zinc-300 uppercase"
+                    title="Choose Sarvam bulbul:v3 voice for Listen playback"
+                  >
+                    <Volume2 className="size-3 text-positive" aria-hidden="true" />
+                    <span className="sr-only">Sarvam TTS voice</span>
+                    <select
+                      value={speaker}
+                      onChange={(event) => {
+                        stopSpeaking()
+                        audioCacheRef.current.clear()
+                        setSpeaker(event.target.value)
+                      }}
+                      className="cursor-pointer bg-transparent font-mono text-[10px] text-zinc-200 uppercase focus:outline-none"
+                    >
+                      {VOICE_SPEAKERS.map((voice) => (
+                        <option key={voice.id} value={voice.id} className="bg-zinc-950 text-zinc-100">
+                          {voice.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {lastVoiceLang ? (
+                    <span className="rounded-md border border-positive/25 bg-positive/10 px-2 py-1 font-mono text-[10px] text-positive uppercase">
+                      saaras · {lastVoiceLang}
+                    </span>
+                  ) : null}
                 </div>
-                <p className="font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground/75 uppercase">
-                  Sarvam Voice (saaras v4 · bulbul v3) + Tavily live web
+                <p className="font-mono text-[9.5px] tracking-[0.1em] text-zinc-500 uppercase">
+                  sarvam-105b · saaras v4 · bulbul v3
                 </p>
               </div>
             </div>

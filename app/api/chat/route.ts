@@ -240,6 +240,7 @@ export async function POST(request: Request) {
   const dialogTurns = normalizeHistory(existingMessages, message)
   let replyText = ''
   let replyModel: string = SARVAM_MODEL
+  const inferenceStartedAt = Date.now()
 
   try {
     if (provider === 'sarvam') {
@@ -329,6 +330,8 @@ export async function POST(request: Request) {
     )
   }
 
+  const latencyMs = Math.max(1, Date.now() - inferenceStartedAt)
+
   let createdNewThread = false
   try {
     if (!threadId) {
@@ -350,6 +353,8 @@ export async function POST(request: Request) {
       role: 'assistant',
       content: replyText,
       model: replyModel,
+      sources: webSources,
+      latencyMs,
     })
     const thread = await loadChatThread(threadId, userId)
     return NextResponse.json(
@@ -396,6 +401,8 @@ export async function POST(request: Request) {
       role: 'assistant' as const,
       content: replyText,
       model: replyModel,
+      ...(webSources.length > 0 ? { sources: webSources } : {}),
+      latencyMs,
       createdAt: new Date(Date.now() + 1).toISOString(),
     }
     const safeDetail = pgDetail.replace(/postgres(ql)?:\/\/\S+/gi, '[redacted]').slice(0, 140)

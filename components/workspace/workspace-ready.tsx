@@ -29,10 +29,22 @@ const PASSES = [
   },
 ]
 
-const EXAMPLES = [
-  'Draft a 7-slide investor update deck covering Q3 growth, priorities and key risks as a PPTX.',
-  'Write a project proposal for a D2C skincare brand refresh as a DOCX, with scope, timeline and pricing options.',
-  'Create a PDF report on the top five EV charging operators in India: pricing, coverage, strengths and key risks.',
+const DEMO_MISSIONS = [
+  {
+    tag: 'తెలుగు · Animated PPTX',
+    label: 'Telugu 5-slide presentation',
+    prompt: 'భారతదేశంలో AI భవిష్యత్తు మరియు యువతకు అవకాశాలపై 5-స్లైడ్ల ఆకర్షణీయమైన PPTX ప్రజెంటేషన్ రూపొందించండి.',
+  },
+  {
+    tag: 'हिन्दी · Live Web PDF',
+    label: 'Hindi research brief PDF',
+    prompt: 'भारत के शीर्ष डिजिटल पब्लिक इंफ्रास्ट्रक्चर (UPI, Aadhaar, ONDC) पर ताज़ा वेब रिसर्च के साथ एक सुंदर PDF रिपोर्ट तैयार करें।',
+  },
+  {
+    tag: 'English · Executive DOCX',
+    label: 'India EV charging report DOCX',
+    prompt: 'Create a detailed DOCX report on the top five EV charging operators in India with pricing, coverage, strengths, and key risks.',
+  },
 ]
 
 /** Shown in the workspace until a run is open or launched. */
@@ -79,22 +91,28 @@ export function WorkspaceReady({
 
       <div className="mt-6 space-y-2.5">
         <div>
-          <Eyebrow>Try an example</Eyebrow>
+          <Eyebrow>Live multilingual missions</Eyebrow>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Send one as-is to watch a real run, or write your own instruction and name the format you want.
+            One click launches a real Gemini × Sarvam + Tavily mission and generates a downloadable PDF, DOCX, or animated 2026 PPTX.
           </p>
         </div>
         <ul className="space-y-2">
-          {EXAMPLES.map((prompt) => (
-            <li key={prompt}>
+          {DEMO_MISSIONS.map((demo) => (
+            <li key={demo.label}>
               <Button
                 variant="glass"
                 size="sm"
                 disabled={busy}
-                onClick={() => onRunExample(prompt)}
-                className="h-auto w-full justify-start rounded-xl px-3.5 py-2.5 text-left text-xs leading-relaxed font-normal whitespace-normal"
+                onClick={() => onRunExample(demo.prompt)}
+                className="h-auto w-full flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left font-normal whitespace-normal"
               >
-                {prompt}
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="font-mono text-[9.5px] font-medium tracking-[0.1em] text-positive uppercase">
+                    {demo.tag}
+                  </span>
+                  <span className="text-[11px] font-medium text-zinc-300">{demo.label}</span>
+                </span>
+                <span className="text-xs leading-relaxed text-zinc-400">{demo.prompt}</span>
               </Button>
             </li>
           ))}

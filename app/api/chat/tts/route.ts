@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireUserId, unauthorizedResponse } from '@/lib/auth/session'
 import { SarvamError } from '@/lib/sarvam/client'
-import { synthesizeWithSarvam } from '@/lib/sarvam/voice'
+import { sanitizeSarvamSpeaker, synthesizeWithSarvam } from '@/lib/sarvam/voice'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -22,9 +22,10 @@ export async function POST(request: Request) {
     )
   }
 
-  const { text: rawText, languageCode: rawLang } = (body ?? {}) as {
+  const { text: rawText, languageCode: rawLang, speaker: rawSpeaker } = (body ?? {}) as {
     text?: unknown
     languageCode?: unknown
+    speaker?: unknown
   }
 
   if (typeof rawText !== 'string' || !rawText.trim()) {
@@ -35,9 +36,10 @@ export async function POST(request: Request) {
   }
 
   const languageCode = typeof rawLang === 'string' && rawLang.trim() ? rawLang.trim() : undefined
+  const speaker = sanitizeSarvamSpeaker(rawSpeaker)
 
   try {
-    const audio = await synthesizeWithSarvam({ text: rawText, languageCode })
+    const audio = await synthesizeWithSarvam({ text: rawText, languageCode, speaker })
     return NextResponse.json({ ok: true, ...audio }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof SarvamError) {
