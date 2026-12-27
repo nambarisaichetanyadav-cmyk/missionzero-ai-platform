@@ -98,6 +98,64 @@ const STARTER_CARDS: { tag: string; prompt: string }[] = [
   { tag: 'हिन्दी · Voice', prompt: 'हिंदी में बताइए कि AI एजेंट्स रोज़मर्रा के काम कैसे आसान बनाते हैं।' },
 ]
 
+/** Converts any browser-recorded audio Blob into a clean 16 kHz mono 16-bit PCM WAV Blob for Sarvam STT. */
+async function convertBlobToWav(blob: Blob): Promise<Blob> {
+  const arrayBuffer = await blob.arrayBuffer()
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+  const ctx = new AudioCtx()
+  try {
+    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0))
+    const targetRate = 16000
+    const mono = decoded.numberOfChannels === 1
+      ? decoded.getChannelData(0)
+      : (() => {
+          const ch0 = decoded.getChannelData(0)
+          const ch1 = decoded.getChannelData(1)
+          const mixed = new Float32Array(decoded.length)
+          for (let i = 0; i < decoded.length; i += 1) {
+            mixed[i] = (ch0[i] + ch1[i]) * 0.5
+          }
+          return mixed
+        })()
+
+    const ratio = decoded.sampleRate / targetRate
+    const outLength = Math.max(1, Math.round(mono.length / ratio))
+    const pcm = new Int16Array(outLength)
+    for (let i = 0; i < outLength; i += 1) {
+      const idx = Math.min(mono.length - 1, Math.floor(i * ratio))
+      const sample = Math.max(-1, Math.min(1, mono[idx]))
+      pcm[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff
+    }
+
+    const wavBuffer = new ArrayBuffer(44 + pcm.length * 2)
+    const view = new DataView(wavBuffer)
+    const writeStr = (offset: number, str: string) => {
+      for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i))
+    }
+    writeStr(0, 'RIFF')
+    view.setUint32(4, 36 + pcm.length * 2, true)
+    writeStr(8, 'WAVE')
+    writeStr(12, 'fmt ')
+    view.setUint32(16, 16, true) // PCM chunk size
+    view.setUint16(20, 1, true) // PCM format
+    view.setUint16(22, 1, true) // mono
+    view.setUint32(24, targetRate, true)
+    view.setUint32(28, targetRate * 2, true) // byte rate
+    view.setUint16(32, 2, true) // block align
+    view.setUint16(34, 16, true) // bits per sample
+    writeStr(36, 'data')
+    view.setUint32(40, pcm.length * 2, true)
+    let offset = 44
+    for (let i = 0; i < pcm.length; i += 1) {
+      view.setInt16(offset, pcm[i], true)
+      offset += 2
+    }
+    return new Blob([wavBuffer], { type: 'audio/wav' })
+  } finally {
+    await ctx.close().catch(() => {})
+  }
+}
+
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   async function handleCopy() {
@@ -414,8 +472,19 @@ export function ChatView() {
   async function transcribeBlob(blob: Blob) {
     setTranscribing(true)
     try {
+      let uploadBlob: Blob
+      let uploadName: string
+      try {
+        uploadBlob = await convertBlobToWav(blob)
+        uploadName = 'voice.wav'
+      } catch {
+        // Fallback: strip `;codecs=...` suffix so upstream does not reject the MIME parameter.
+        const cleanType = (blob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm'
+        uploadBlob = new Blob([blob], { type: cleanType })
+        uploadName = cleanType.includes('mp4') ? 'voice.m4a' : cleanType.includes('ogg') ? 'voice.ogg' : 'voice.webm'
+      }
       const form = new FormData()
-      form.append('file', blob, 'voice.webm')
+      form.append('file', uploadBlob, uploadName)
       const response = await fetch('/api/chat/stt', { method: 'POST', body: form })
       const payload = (await response.json().catch(() => null)) as
         | { ok?: boolean; transcript?: string; languageCode?: string | null; message?: string }

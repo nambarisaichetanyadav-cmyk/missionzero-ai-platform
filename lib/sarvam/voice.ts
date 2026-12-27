@@ -83,8 +83,12 @@ export async function transcribeWithSarvam(input: {
 }): Promise<{ transcript: string; languageCode: string | null }> {
   const apiKey = requireSarvamApiKey()
 
+  const cleanMime = (input.audioBlob.type || 'audio/wav').split(';')[0].trim().toLowerCase() || 'audio/wav'
+  const normalizedBlob =
+    input.audioBlob.type === cleanMime ? input.audioBlob : new Blob([input.audioBlob], { type: cleanMime })
+
   const form = new FormData()
-  form.append('file', input.audioBlob, input.fileName || 'voice.webm')
+  form.append('file', normalizedBlob, input.fileName || 'voice.wav')
   form.append('model', SARVAM_STT_MODEL)
   if (input.languageCode && input.languageCode !== 'unknown') {
     form.append('language_code', input.languageCode)
