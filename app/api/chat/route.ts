@@ -188,10 +188,54 @@ export async function POST(request: Request) {
     })
     const thread = await loadChatThread(threadId, userId)
     return NextResponse.json(
-      { ok: true, threadId, thread, userMessage, assistantMessage },
+      { ok: true, persisted: true, threadId, thread, userMessage, assistantMessage },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
-    return routeErrorResponse(error, 'Could not save chat turn', 'Sarvam replied, but the conversation could not be saved.')
+    const record = (error && typeof error === 'object' ? error : {}) as { code?: unknown; cause?: { code?: unknown; message?: unknown }; message?: unknown }
+    const pgCode =
+      typeof record.code === 'string'
+        ? record.code
+        : typeof record.cause?.code === 'string'
+          ? record.cause.code
+          : 'db_error'
+    const pgDetail =
+      typeof record.cause?.message === 'string'
+        ? record.cause.message
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    console.error(`[chat] Could not save chat turn (${pgCode}): ${pgDetail}`)
+
+    // Still return Sarvam's real reply instead of throwing it away, while clearly flagging persistence failure.
+    const now = new Date().toISOString()
+    const fallbackThreadId = threadId ?? `unsaved_${Date.now()}`
+    const userMessage = {
+      id: `msg_u_${Date.now()}`,
+      threadId: fallbackThreadId,
+      role: 'user' as const,
+      content: message,
+      model: null,
+      createdAt: now,
+    }
+    const assistantMessage = {
+      id: `msg_a_${Date.now() + 1}`,
+      threadId: fallbackThreadId,
+      role: 'assistant' as const,
+      content: completion.text,
+      model: completion.model,
+      createdAt: new Date(Date.now() + 1).toISOString(),
+    }
+    return NextResponse.json(
+      {
+        ok: true,
+        persisted: false,
+        saveWarning: `Reply received from Sarvam AI, but chat history could not be saved (code: ${pgCode}).`,
+        threadId: threadId ?? undefined,
+        userMessage,
+        assistantMessage,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   }
 }

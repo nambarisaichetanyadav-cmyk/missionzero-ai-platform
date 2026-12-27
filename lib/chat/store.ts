@@ -148,8 +148,10 @@ export async function appendChatMessage(input: {
   model?: string | null
   updateTitle?: string
 }): Promise<ChatMessageDTO> {
+  await ensureChatSchema()
   const id = `msg_${randomUUID().replace(/-/g, '').slice(0, 16)}`
-  const now = new Date().toISOString()
+  // Ensure ordering is strictly deterministic even when both turns save in the same ms.
+  const now = new Date(Date.now() + (input.role === 'assistant' ? 1 : 0)).toISOString()
 
   const [msg] = await db
     .insert(chatMessages)

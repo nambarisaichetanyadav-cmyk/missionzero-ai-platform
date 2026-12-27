@@ -114,7 +114,7 @@ export function ChatView() {
 
   const threads = threadsData?.threads ?? []
   const savedMessages = activeThreadId && threadData?.thread?.id === activeThreadId ? threadData.thread.messages : []
-  const messages = sending && optimisticMessages.length > 0 ? optimisticMessages : savedMessages
+  const messages = optimisticMessages.length > 0 ? optimisticMessages : savedMessages
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -151,7 +151,7 @@ export function ChatView() {
       model: null,
       createdAt: new Date().toISOString(),
     }
-    setOptimisticMessages([...savedMessages, tempUserMsg])
+    setOptimisticMessages([...messages, tempUserMsg])
 
     try {
       const response = await fetch('/api/chat', {
@@ -162,14 +162,28 @@ export function ChatView() {
       const payload = (await response.json().catch(() => null)) as
         | {
             ok?: boolean
+            persisted?: boolean
+            saveWarning?: string
             threadId?: string
             thread?: ChatThreadDetail
+            userMessage?: ChatMessageDTO
+            assistantMessage?: ChatMessageDTO
             message?: string
           }
         | null
 
-      if (!response.ok || !payload?.ok || !payload.threadId) {
+      if (!response.ok || !payload?.ok) {
         throw new Error(payload?.message || `Chat request failed (HTTP ${response.status}).`)
+      }
+
+      if (payload.persisted === false && payload.userMessage && payload.assistantMessage) {
+        setOptimisticMessages([...messages, payload.userMessage, payload.assistantMessage])
+        setSendError(payload.saveWarning || 'Reply received, but this chat could not be saved to history.')
+        return
+      }
+
+      if (!payload.threadId) {
+        throw new Error(payload?.message || 'Chat request did not return a thread id.')
       }
 
       const nextId = payload.threadId
@@ -181,7 +195,7 @@ export function ChatView() {
       setOptimisticMessages([])
     } catch (error) {
       setSendError(error instanceof Error ? error.message : 'Sarvam AI could not answer right now.')
-      setOptimisticMessages([])
+      setOptimisticMessages(savedMessages)
       setInput(text)
     } finally {
       setSending(false)
