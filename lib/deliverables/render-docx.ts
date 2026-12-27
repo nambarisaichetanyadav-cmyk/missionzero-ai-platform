@@ -28,7 +28,60 @@ const WHITE = 'FFFFFF'
 
 const border = (color: string, size = 4) => ({ style: BorderStyle.SINGLE, size, color })
 
-function tableCell(cell: string, widthPercent: number, options: { header?: boolean; alt?: boolean } = {}): TableCell {
+// Covers Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, and Sinhala.
+const INDIC_SCRIPT_PATTERN = /[\u0900-\u0DFF]/
+
+interface DocxFontSpec {
+  hasIndic: boolean
+  runFont: {
+    ascii: string
+    hAnsi: string
+    cs: string
+    eastAsia: string
+    hint?: 'cs'
+  }
+}
+
+function resolveDocxFonts(text: string): DocxFontSpec {
+  const hasIndic = INDIC_SCRIPT_PATTERN.test(text)
+  // Nirmala UI renders Latin + all major Indic scripts natively on Windows and maps cleanly
+  // to Noto Sans / Kohinoor fallbacks in Google Docs, macOS Word, and LibreOffice.
+  const family = hasIndic ? 'Nirmala UI' : 'Calibri'
+  return {
+    hasIndic,
+    runFont: {
+      ascii: family,
+      hAnsi: family,
+      cs: family,
+      eastAsia: family,
+      ...(hasIndic ? { hint: 'cs' as const } : {}),
+    },
+  }
+}
+
+function makeRun(
+  text: string,
+  options: { size: number; color: string; bold?: boolean; characterSpacing?: number },
+  fonts: DocxFontSpec,
+): TextRun {
+  return new TextRun({
+    text,
+    font: fonts.runFont,
+    size: options.size,
+    sizeComplexScript: options.size,
+    color: options.color,
+    bold: options.bold,
+    boldComplexScript: options.bold,
+    characterSpacing: options.characterSpacing,
+  })
+}
+
+function tableCell(
+  cell: string,
+  widthPercent: number,
+  fonts: DocxFontSpec,
+  options: { header?: boolean; alt?: boolean } = {},
+): TableCell {
   return new TableCell({
     width: { size: widthPercent, type: WidthType.PERCENTAGE },
     shading: options.header
@@ -41,19 +94,14 @@ function tableCell(cell: string, widthPercent: number, options: { header?: boole
       new Paragraph({
         spacing: { after: 0, line: 260 },
         children: [
-          new TextRun({
-            text: cell || ' ',
-            bold: Boolean(options.header),
-            color: options.header ? WHITE : BODY,
-            size: 18,
-          }),
+          makeRun(cell || ' ', { bold: Boolean(options.header), color: options.header ? WHITE : BODY, size: 18 }, fonts),
         ],
       }),
     ],
   })
 }
 
-function buildTable(block: Extract<Block, { type: 'table' }>): Table {
+function buildTable(block: Extract<Block, { type: 'table' }>, fonts: DocxFontSpec): Table {
   const columnCount = Math.min(block.headers.length, 6)
   if (columnCount === 0) return new Table({ rows: [] })
   const headers = block.headers.slice(0, columnCount)
@@ -63,12 +111,12 @@ function buildTable(block: Extract<Block, { type: 'table' }>): Table {
 
   const headerRow = new TableRow({
     tableHeader: true,
-    children: headers.map((header, index) => tableCell(header, widthFor(index), { header: true })),
+    children: headers.map((header, index) => tableCell(header, widthFor(index), fonts, { header: true })),
   })
   const bodyRows = block.rows.map(
     (row, rowIndex) =>
       new TableRow({
-        children: headers.map((_, index) => tableCell(row[index] ?? '', widthFor(index), { alt: rowIndex % 2 === 1 })),
+        children: headers.map((_, index) => tableCell(row[index] ?? '', widthFor(index), fonts, { alt: rowIndex % 2 === 1 })),
       }),
   )
 
@@ -86,13 +134,13 @@ function buildTable(block: Extract<Block, { type: 'table' }>): Table {
   })
 }
 
-function blockToChildren(block: Block): (Paragraph | Table)[] {
+function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)[] {
   if (block.type === 'heading') {
     if (block.level === 1) {
       return [
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
-          children: [new TextRun({ text: block.text, bold: true, color: INK, size: 34 })],
+          children: [makeRun(block.text, { bold: true, color: INK, size: 34 }, fonts)],
         }),
       ]
     }
@@ -102,7 +150,7 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
           heading: HeadingLevel.HEADING_2,
           border: { bottom: border(ACCENT, 8) },
           spacing: { before: 320, after: 160 },
-          children: [new TextRun({ text: block.text, bold: true, color: INK, size: 28 })],
+          children: [makeRun(block.text, { bold: true, color: INK, size: 28 }, fonts)],
         }),
       ]
     }
@@ -110,7 +158,7 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
       new Paragraph({
         heading: HeadingLevel.HEADING_3,
         spacing: { before: 240, after: 100 },
-        children: [new TextRun({ text: block.text, bold: true, color: ACCENT_DARK, size: 23 })],
+        children: [makeRun(block.text, { bold: true, color: ACCENT_DARK, size: 23 }, fonts)],
       }),
     ]
   }
@@ -119,7 +167,7 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
     return [
       new Paragraph({
         spacing: { after: 180, line: 300 },
-        children: [new TextRun({ text: block.text, color: BODY, size: 20 })],
+        children: [makeRun(block.text, { color: BODY, size: 20 }, fonts)],
       }),
     ]
   }
@@ -130,7 +178,7 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
         new Paragraph({
           bullet: { level: 0 },
           spacing: { after: 80, line: 290 },
-          children: [new TextRun({ text: item, color: BODY, size: 20 })],
+          children: [makeRun(item, { color: BODY, size: 20 }, fonts)],
         }),
     )
   }
@@ -142,8 +190,8 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
           indent: { left: 480, hanging: 280 },
           spacing: { after: 80, line: 290 },
           children: [
-            new TextRun({ text: `${index + 1}.  `, bold: true, color: ACCENT_DARK, size: 20 }),
-            new TextRun({ text: item, color: BODY, size: 20 }),
+            makeRun(`${index + 1}.  `, { bold: true, color: ACCENT_DARK, size: 20 }, fonts),
+            makeRun(item, { color: BODY, size: 20 }, fonts),
           ],
         }),
     )
@@ -156,18 +204,19 @@ function blockToChildren(block: Block): (Paragraph | Table)[] {
         border: { left: { style: BorderStyle.SINGLE, size: 20, color: ACCENT, space: 12 } },
         indent: { left: 200, right: 160 },
         spacing: { before: 160, after: 260, line: 300 },
-        children: [new TextRun({ text: block.text, color: BODY, size: 19 })],
+        children: [makeRun(block.text, { color: BODY, size: 19 }, fonts)],
       }),
     ]
   }
 
-  return [buildTable(block)]
+  return [buildTable(block, fonts)]
 }
 
 export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): Promise<RenderedDocument> {
   const parsed = parseMarkdown(markdown)
   const { title, blocks } = extractDocumentTitle(parsed, ctx.title)
   const logicalText = [title, ctx.subtitle, blocksToPlainText(blocks)].filter(Boolean).join('\n\n')
+  const fonts = resolveDocxFonts(`${logicalText} ${ctx.missionTitle}`)
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -179,12 +228,12 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
     new Paragraph({
       spacing: { after: 100 },
       children: [
-        new TextRun({ text: 'MISSIONZERO  ·  DELIVERABLE', bold: true, color: ACCENT, size: 15, characterSpacing: 30 }),
+        makeRun('MISSIONZERO  ·  DELIVERABLE', { bold: true, color: ACCENT, size: 15, characterSpacing: 30 }, fonts),
       ],
     }),
     new Paragraph({
       spacing: { after: 120, line: 320 },
-      children: [new TextRun({ text: title, bold: true, color: INK, size: 42 })],
+      children: [makeRun(title, { bold: true, color: INK, size: 42 }, fonts)],
     }),
   ]
 
@@ -192,7 +241,7 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
     children.push(
       new Paragraph({
         spacing: { after: 100, line: 300 },
-        children: [new TextRun({ text: ctx.subtitle, color: MUTED, size: 21 })],
+        children: [makeRun(ctx.subtitle, { color: MUTED, size: 21 }, fonts)],
       }),
     )
   }
@@ -200,7 +249,7 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
   children.push(
     new Paragraph({
       spacing: { after: 120 },
-      children: [new TextRun({ text: `${ctx.missionTitle}  ·  ${dateLabel}`, color: MUTED, size: 16 })],
+      children: [makeRun(`${ctx.missionTitle}  ·  ${dateLabel}`, { color: MUTED, size: 16 }, fonts)],
     }),
     new Paragraph({
       border: { bottom: border(ACCENT, 12) },
@@ -210,14 +259,14 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
   )
 
   for (const block of blocks) {
-    children.push(...blockToChildren(block))
+    children.push(...blockToChildren(block, fonts))
   }
 
   if (blocks.length === 0) {
     children.push(
       new Paragraph({
         spacing: { after: 180, line: 300 },
-        children: [new TextRun({ text: markdown.trim(), color: BODY, size: 20 })],
+        children: [makeRun(markdown.trim(), { color: BODY, size: 20 }, fonts)],
       }),
     )
   }
@@ -229,12 +278,12 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
     styles: {
       default: {
         document: {
-          run: { font: 'Calibri', size: 20, color: BODY },
+          run: { font: fonts.runFont, size: 20, sizeComplexScript: 20, color: BODY },
           paragraph: { spacing: { line: 300, after: 160 } },
         },
-        heading1: { run: { font: 'Calibri', size: 34, bold: true, color: INK } },
-        heading2: { run: { font: 'Calibri', size: 28, bold: true, color: INK } },
-        heading3: { run: { font: 'Calibri', size: 23, bold: true, color: ACCENT_DARK } },
+        heading1: { run: { font: fonts.runFont, size: 34, sizeComplexScript: 34, bold: true, boldComplexScript: true, color: INK } },
+        heading2: { run: { font: fonts.runFont, size: 28, sizeComplexScript: 28, bold: true, boldComplexScript: true, color: INK } },
+        heading3: { run: { font: fonts.runFont, size: 23, sizeComplexScript: 23, bold: true, boldComplexScript: true, color: ACCENT_DARK } },
       },
     },
     sections: [
@@ -250,10 +299,10 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({ text: `MissionZero · ${ctx.missionTitle} — Page `, color: MUTED, size: 16 }),
-                  new TextRun({ children: [PageNumber.CURRENT], color: MUTED, size: 16 }),
-                  new TextRun({ text: ' of ', color: MUTED, size: 16 }),
-                  new TextRun({ children: [PageNumber.TOTAL_PAGES], color: MUTED, size: 16 }),
+                  makeRun(`MissionZero · ${ctx.missionTitle} — Page `, { color: MUTED, size: 16 }, fonts),
+                  new TextRun({ children: [PageNumber.CURRENT], font: fonts.runFont, color: MUTED, size: 16, sizeComplexScript: 16 }),
+                  makeRun(' of ', { color: MUTED, size: 16 }, fonts),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], font: fonts.runFont, color: MUTED, size: 16, sizeComplexScript: 16 }),
                 ],
               }),
             ],

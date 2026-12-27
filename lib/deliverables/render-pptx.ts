@@ -48,6 +48,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
   ]
     .filter(Boolean)
     .join('\n\n')
+  const fontFace = /[\u0900-\u0DFF]/.test(`${logicalText} ${ctx.missionTitle}`) ? 'Nirmala UI' : 'Calibri'
 
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -73,6 +74,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
     y: 1.85,
     w: 11.6,
     h: 1.9,
+    fontFace,
     fontSize: deck.title.length > 64 ? 32 : 38,
     bold: true,
     color: 'FFFFFF',
@@ -84,6 +86,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
     y: 0.75,
     w: 8,
     h: 0.3,
+    fontFace: 'Calibri',
     fontSize: 11,
     bold: true,
     color: '7DD3E8',
@@ -95,6 +98,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
       y: 3.95,
       w: 10.6,
       h: 1.2,
+      fontFace,
       fontSize: 18,
       color: PALE,
       valign: 'top',
@@ -107,6 +111,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
     y: 5.85,
     w: 11.4,
     h: 0.35,
+    fontFace,
     fontSize: 11,
     color: '8FA3B5',
   })
@@ -120,6 +125,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
       y: 0.45,
       w: 12.0,
       h: 0.85,
+      fontFace,
       fontSize: slide.title.length > 58 ? 22 : 26,
       bold: true,
       color: INK,
@@ -132,6 +138,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
       y: 1.66,
       w: 11.85,
       h: 4.95,
+      fontFace,
       fontSize: slide.bullets.length > 6 ? 15 : slide.bullets.some((b) => b.length > 110) ? 15 : 18,
       color: BODY,
       valign: 'top',
