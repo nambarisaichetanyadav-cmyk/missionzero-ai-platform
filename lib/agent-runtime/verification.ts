@@ -278,15 +278,18 @@ export async function verifyDeliverables(input: VerifyInput): Promise<Verificati
   }
   const llmFixes = readList(raw.requested_fixes, 6)
 
+  const blockingLlmIssues = llmIssues.filter((issue) => issue.severity !== 'low')
   const issues = [...detIssues, ...llmIssues]
-  const inconsistentPass = llmVerdict === 'PASS' && (issues.length > 0 || llmFixes.length > 0)
-  const verdict: VerificationResult['verdict'] = inspectionsPassed && llmVerdict === 'PASS' && !inconsistentPass ? 'PASS' : 'FAIL'
+  const blockingIssues = [...detIssues, ...blockingLlmIssues]
+  const inconsistentPass = llmVerdict === 'PASS' && blockingIssues.length > 0
+  const verdict: VerificationResult['verdict'] =
+    inspectionsPassed && llmVerdict === 'PASS' && !inconsistentPass ? 'PASS' : 'FAIL'
 
   let summary = llmSummary
   if (!inspectionsPassed) {
     summary = `Automated inspection of the generated files found failed checks, so a revision is required. ${llmSummary}`
   } else if (inconsistentPass) {
-    summary = `The review returned PASS but also listed issues, so a revision is required. ${llmSummary}`
+    summary = `The review returned PASS but also listed high/medium issues, so a revision is required. ${llmSummary}`
   }
 
   const requestedFixes = dedupeFixes([

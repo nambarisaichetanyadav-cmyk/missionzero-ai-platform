@@ -59,13 +59,17 @@ function resolveDocxFonts(text: string): DocxFontSpec {
   }
 }
 
+function stripInvalidXmlChars(value: string): string {
+  return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+}
+
 function makeRun(
   text: string,
   options: { size: number; color: string; bold?: boolean; characterSpacing?: number },
   fonts: DocxFontSpec,
 ): TextRun {
   return new TextRun({
-    text,
+    text: stripInvalidXmlChars(text),
     font: fonts.runFont,
     size: options.size,
     sizeComplexScript: options.size,
