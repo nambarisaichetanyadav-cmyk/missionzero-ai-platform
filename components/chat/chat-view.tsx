@@ -8,6 +8,8 @@ import {
   Check,
   CircleAlert,
   Copy,
+  ExternalLink,
+  Globe,
   LoaderCircle,
   MessageSquarePlus,
   MessageSquareText,
@@ -69,10 +71,21 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+interface ChatWebSource {
+  title: string
+  url: string
+  domain: string | null
+  publishedDate: string | null
+}
+
+type WebSearchMode = 'auto' | 'on' | 'off'
+
 export function ChatView() {
   const { userId, isLoaded } = useAuth()
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<ChatMessageDTO[]>([])
+  const [sourcesByMessageId, setSourcesByMessageId] = useState<Record<string, ChatWebSource[]>>({})
+  const [webSearchMode, setWebSearchMode] = useState<WebSearchMode>('auto')
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -157,7 +170,11 @@ export function ChatView() {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threadId: activeThreadId ?? undefined, message: text }),
+        body: JSON.stringify({
+          threadId: activeThreadId ?? undefined,
+          message: text,
+          webSearch: webSearchMode,
+        }),
       })
       const payload = (await response.json().catch(() => null)) as
         | {
@@ -168,12 +185,20 @@ export function ChatView() {
             thread?: ChatThreadDetail
             userMessage?: ChatMessageDTO
             assistantMessage?: ChatMessageDTO
+            sources?: ChatWebSource[]
             message?: string
           }
         | null
 
       if (!response.ok || !payload?.ok) {
         throw new Error(payload?.message || `Chat request failed (HTTP ${response.status}).`)
+      }
+
+      if (payload.assistantMessage && Array.isArray(payload.sources) && payload.sources.length > 0) {
+        setSourcesByMessageId((prev) => ({
+          ...prev,
+          [payload.assistantMessage!.id]: payload.sources!,
+        }))
       }
 
       if (payload.persisted === false && payload.userMessage && payload.assistantMessage) {
@@ -399,6 +424,26 @@ export function ChatView() {
                         <div className="glass-inset rounded-2xl rounded-tl-md px-4 py-3.5">
                           <ChatMarkdown content={message.content} />
                         </div>
+                        {sourcesByMessageId[message.id]?.length ? (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.1em] text-muted-foreground uppercase">
+                              <Globe className="size-3 text-accent" />
+                              Sources
+                            </span>
+                            {sourcesByMessageId[message.id].map((source) => (
+                              <a
+                                key={source.url}
+                                href={source.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex max-w-[230px] items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-foreground/80 transition-colors hover:border-accent/40 hover:text-accent"
+                              >
+                                <span className="truncate">{source.domain || source.title}</span>
+                                <ExternalLink className="size-2.5 shrink-0 opacity-70" />
+                              </a>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   )
@@ -411,7 +456,7 @@ export function ChatView() {
                     </span>
                     <div className="glass-inset inline-flex items-center gap-2 rounded-2xl rounded-tl-md px-4 py-3 text-sm text-muted-foreground">
                       <LoaderCircle className="size-3.5 animate-spin text-accent" />
-                      Sarvam AI is thinking…
+                      {webSearchMode === 'off' ? 'Sarvam AI is thinking…' : 'Checking live web & thinking…'}
                     </div>
                   </div>
                 ) : null}
@@ -462,9 +507,29 @@ export function ChatView() {
                   {sending ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
                 </Button>
               </div>
-              <p className="px-1 text-center font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground/75 uppercase">
-                Responses powered by Sarvam AI (server-side) · Private to your account
-              </p>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWebSearchMode((mode) => (mode === 'auto' ? 'on' : mode === 'on' ? 'off' : 'auto'))
+                    }
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase transition-colors',
+                      webSearchMode === 'off'
+                        ? 'border-white/10 bg-white/[0.02] text-muted-foreground hover:text-foreground'
+                        : 'border-accent/35 bg-accent/10 text-accent hover:bg-accent/15',
+                    )}
+                    title="Cycle Tavily live web search mode: Auto, On, or Off"
+                  >
+                    <Globe className="size-3" />
+                    Web search: {webSearchMode}
+                  </button>
+                </div>
+                <p className="font-mono text-[9.5px] tracking-[0.12em] text-muted-foreground/75 uppercase">
+                  Sarvam AI + Tavily live web
+                </p>
+              </div>
             </div>
           </div>
         </Panel>

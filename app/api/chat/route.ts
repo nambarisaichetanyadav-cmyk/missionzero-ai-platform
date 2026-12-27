@@ -9,6 +9,8 @@ import {
   listChatThreads,
   loadChatThread,
 } from '@/lib/chat/store'
+import { runWebResearch } from '@/lib/research/service'
+import { isWebResearchConfigured } from '@/lib/research/tavily'
 import {
   createChatCompletion,
   readSarvamApiKey,
@@ -23,11 +25,34 @@ export const maxDuration = 60
 const MAX_MESSAGE_CHARS = 4000
 const MAX_HISTORY_TURNS = 20
 
-const SYSTEM_PROMPT = `You are MissionZero Chat, a helpful, clear, and concise conversational AI assistant powered by Sarvam AI.
+export interface ChatWebSource {
+  title: string
+  url: string
+  domain: string | null
+  publishedDate: string | null
+}
+
+function buildSystemPrompt(todayLabel: string, webContext: string | null): string {
+  const base = `You are MissionZero Chat, a helpful, clear, and concise conversational AI assistant powered by Sarvam AI.
+Today's date is ${todayLabel} (UTC).
 - Answer directly and accurately like a modern AI assistant.
 - Format responses cleanly with Markdown (headings, bullet points, numbered steps, bold key terms, and fenced code blocks when helpful).
 - Fluently understand and reply in the user's language (English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia, or mixed).
-- Never claim to have sent emails, modified external apps, or browsed the live web in this chat unless the user pastes the content here.`
+- When LIVE WEB SEARCH RESULTS are provided below, treat them as your authoritative, up-to-date source of truth — override any older memory from training data (especially for dates, releases, delays, news, prices, versions, or current status). Cite the relevant source titles naturally.
+- If NO live web results are provided and the user asks about a mutable real-time fact after early 2025, explicitly warn that your answer may be outdated and suggest turning on Web Search.`
+
+  if (!webContext) return base
+  return `${base}\n\n---\nLIVE WEB SEARCH RESULTS (retrieved today, ${todayLabel}):\n${webContext}`
+}
+
+const TIME_SENSITIVE_PATTERN =
+  /\b(latest|today|yesterday|tomorrow|now|current|currently|recent|recently|news|update|updates|updated|release|released|releasing|launch|launched|date|when is|when does|when did|when will|delay|delayed|announced|official|price|cost|weather|score|winner|won|standings|stock|crypto|election|president|ceo|version|2025|2026|2027|gta\s*(6|vi)|iphone|android|next\.js|react|status)\b/i
+
+function shouldSearchWeb(message: string, mode: 'auto' | 'on' | 'off'): boolean {
+  if (mode === 'off') return false
+  if (mode === 'on') return true
+  return TIME_SENSITIVE_PATTERN.test(message)
+}
 
 /**
  * Ensures message history strictly alternates user/assistant and never starts
@@ -42,7 +67,6 @@ function normalizeHistory(history: ChatTurn[], latestUserMessage: string): ChatT
     if (normalized.length === 0 && turn.role === 'assistant') continue
     const prev = normalized[normalized.length - 1]
     if (prev && prev.role === turn.role) {
-      // Replace consecutive same-role message on retry so roles always alternate.
       normalized[normalized.length - 1] = turn
     } else {
       normalized.push(turn)
@@ -64,7 +88,7 @@ export async function GET() {
   }
 }
 
-/** Sends a message to Sarvam AI inside a new or existing private chat thread. */
+/** Sends a message to Sarvam AI (with live Tavily web grounding) inside a private chat thread. */
 export async function POST(request: Request) {
   const userId = await requireUserId()
   if (!userId) return unauthorizedResponse()
@@ -79,9 +103,14 @@ export async function POST(request: Request) {
     )
   }
 
-  const { threadId: rawThreadId, message: rawMessage } = (body ?? {}) as {
+  const {
+    threadId: rawThreadId,
+    message: rawMessage,
+    webSearch: rawWebSearch,
+  } = (body ?? {}) as {
     threadId?: unknown
     message?: unknown
+    webSearch?: unknown
   }
 
   if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
@@ -98,7 +127,9 @@ export async function POST(request: Request) {
     )
   }
 
-  // Fail fast before writing anything to the database if Sarvam is not configured.
+  const webSearchMode: 'auto' | 'on' | 'off' =
+    rawWebSearch === 'on' || rawWebSearch === 'off' ? rawWebSearch : 'auto'
+
   if (!readSarvamApiKey()) {
     console.error('[chat] Sarvamapikey is missing in this server environment.')
     return NextResponse.json(
@@ -141,16 +172,53 @@ export async function POST(request: Request) {
     return routeErrorResponse(error, 'Could not prepare chat thread', 'Could not open this conversation right now.')
   }
 
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+
+  // Optional live Tavily web grounding for up-to-date answers.
+  let webSources: ChatWebSource[] = []
+  let webContext: string | null = null
+  if (shouldSearchWeb(message, webSearchMode) && isWebResearchConfigured()) {
+    try {
+      const outcome = await runWebResearch({
+        queries: [message.slice(0, 260)],
+        maxSources: 5,
+        timeoutMs: 12_000,
+      })
+      if (outcome.sources.length > 0) {
+        webSources = outcome.sources
+          .filter((s): s is typeof s & { url: string } => typeof s.url === 'string' && s.url.length > 0)
+          .map((s) => ({
+            title: s.title,
+            url: s.url,
+            domain: s.domain,
+            publishedDate: s.publishedDate,
+          }))
+        webContext = outcome.sources
+          .map(
+            (s, i) =>
+              `[${i + 1}] ${s.title}${s.domain ? ` (${s.domain})` : ''}${s.publishedDate ? ` · ${s.publishedDate}` : ''}\nURL: ${s.url}\n${s.excerpt || s.snippet}`,
+          )
+          .join('\n\n')
+      }
+    } catch (error) {
+      console.warn('[chat] Live Tavily web search failed; continuing without grounding:', error instanceof Error ? error.message : error)
+    }
+  }
+
   const turns: ChatTurn[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: buildSystemPrompt(todayLabel, webContext) },
     ...normalizeHistory(existingMessages, message),
   ]
 
-  // Call Sarvam AI before persisting so failed calls never leave orphan empty chats
-  // or consecutive user turns in the database.
   let completion
   try {
-    completion = await createChatCompletion({ messages: turns, maxTokens: 2048, timeoutMs: 50_000 })
+    completion = await createChatCompletion({ messages: turns, maxTokens: 2048, timeoutMs: 42_000 })
   } catch (error) {
     if (error instanceof SarvamError) {
       console.error(`[chat] Sarvam error (${error.code}, http=${error.httpStatus}, upstream=${error.upstreamStatus ?? 'n/a'}): ${error.message}`)
@@ -188,11 +256,14 @@ export async function POST(request: Request) {
     })
     const thread = await loadChatThread(threadId, userId)
     return NextResponse.json(
-      { ok: true, persisted: true, threadId, thread, userMessage, assistantMessage },
+      { ok: true, persisted: true, threadId, thread, userMessage, assistantMessage, sources: webSources },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
-    const record = (error && typeof error === 'object' ? error : {}) as { code?: unknown; cause?: { code?: unknown; message?: unknown }; message?: unknown }
+    const record = (error && typeof error === 'object' ? error : {}) as {
+      code?: unknown
+      cause?: { code?: unknown; message?: unknown }
+    }
     const pgCode =
       typeof record.code === 'string'
         ? record.code
@@ -207,7 +278,6 @@ export async function POST(request: Request) {
           : String(error)
     console.error(`[chat] Could not save chat turn (${pgCode}): ${pgDetail}`)
 
-    // Still return Sarvam's real reply instead of throwing it away, while clearly flagging persistence failure.
     const now = new Date().toISOString()
     const fallbackThreadId = threadId ?? `unsaved_${Date.now()}`
     const userMessage = {
@@ -234,6 +304,7 @@ export async function POST(request: Request) {
         threadId: threadId ?? undefined,
         userMessage,
         assistantMessage,
+        sources: webSources,
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )
