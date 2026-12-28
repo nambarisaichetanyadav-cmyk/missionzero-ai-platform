@@ -85,6 +85,7 @@ type Action =
   | { type: 'move_task'; id: string; status: TaskStatus }
   | { type: 'toggle_subtask'; taskId: string; subtaskId: string }
   | { type: 'add_task'; task: Task }
+  | { type: 'delete_task'; id: string }
   | { type: 'replace_task'; task: Task }
   | { type: 'hydrate_tasks'; tasks: Task[]; persistent: boolean }
   | { type: 'tasks_sync'; status: TasksSyncStatus; error?: string | null }
@@ -454,6 +455,21 @@ function reducer(state: MissionState, action: Action): MissionState {
       return changed ? { ...state, tasks } : state
     }
 
+    case 'delete_task': {
+      const target = state.tasks.find((task) => task.id === action.id)
+      if (!target) return state
+      return {
+        ...state,
+        tasks: state.tasks.filter((task) => task.id !== action.id),
+        activities: logActivity(state.activities, {
+          type: 'info',
+          title: 'Task deleted',
+          description: `“${target.title}” was removed from your board.`,
+          agentId: target.agentId,
+        }),
+      }
+    }
+
     case 'hydrate_tasks': {
       const remoteIds = new Set(action.tasks.map((task) => task.id))
       const localOnly = state.tasks.filter(
@@ -486,6 +502,7 @@ export interface MissionActions {
   moveTask: (id: string, status: TaskStatus) => void
   toggleSubtask: (taskId: string, subtaskId: string) => void
   addTask: (input: { title: string; summary: string; priority: Priority; agentId: AgentId; due: string }) => Promise<void>
+  deleteTask: (id: string) => Promise<boolean>
   resolveApproval: (id: string, decision: 'approved' | 'rejected') => void
   startMission: (prompt: string, language: string, draft: OrchestratorDraft) => void
   pauseMission: () => void
@@ -619,6 +636,48 @@ function createMissionStore(): MissionStore {
         dispatch({ type: 'tasks_write_error', error: null })
         dispatch({ type: 'add_task', task: payload.task })
         refreshTasks()
+      },
+      deleteTask: async (id) => {
+        const task = state.tasks.find((item) => item.id === id)
+        if (!task) return false
+
+        if (state.tasksPersistent && task.source === 'user') {
+          const pendingPatch = patchQueues.get(id)
+          if (pendingPatch) await pendingPatch.catch(() => {})
+
+          let response: Response
+          try {
+            response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+            })
+          } catch {
+            dispatch({
+              type: 'tasks_write_error',
+              error: 'The task could not be deleted because the server could not be reached.',
+            })
+            return false
+          }
+
+          const payload = (await response.json().catch(() => null)) as
+            | { ok?: boolean; message?: string }
+            | null
+
+          if (!response.ok || !payload?.ok) {
+            dispatch({
+              type: 'tasks_write_error',
+              error: payload?.message || `The task could not be deleted (HTTP ${response.status}).`,
+            })
+            refreshTasks()
+            return false
+          }
+          dispatch({ type: 'tasks_write_error', error: null })
+          dispatch({ type: 'delete_task', id })
+          refreshTasks()
+          return true
+        }
+
+        dispatch({ type: 'delete_task', id })
+        return true
       },
       resolveApproval: (id, decision) => dispatch({ type: 'resolve_approval', id, decision }),
       startMission: (prompt, language, draft) => {

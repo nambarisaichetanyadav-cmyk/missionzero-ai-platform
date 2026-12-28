@@ -214,3 +214,12 @@ export async function updateTask(id: string, userId: string, patch: UpdateTaskIn
 
   return updated ? rowToTask(updated) : null
 }
+
+/** Deletes a task owned by the authenticated user. Returns false when missing or owned by another account. */
+export async function deleteTask(id: string, userId: string): Promise<boolean> {
+  const [deleted] = await db
+    .delete(tasksTable)
+    .where(and(eq(tasksTable.id, id), eq(tasksTable.userId, userId)))
+    .returning({ id: tasksTable.id })
+  return Boolean(deleted)
+}

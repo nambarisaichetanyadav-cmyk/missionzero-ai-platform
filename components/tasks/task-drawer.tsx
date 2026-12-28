@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowUpRight, Check, Info } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Check, Info, LoaderCircle, Trash2 } from 'lucide-react'
 import { AgentChip } from '@/components/shared/brand'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ export function TaskDrawer({
   onClose,
   onMove,
   onToggleSubtask,
+  onDelete,
   liveMissionId,
 }: {
   task: Task | null
@@ -35,13 +37,35 @@ export function TaskDrawer({
   onClose: () => void
   onMove: (id: string, status: TaskStatus) => void
   onToggleSubtask: (taskId: string, subtaskId: string) => void
+  onDelete: (id: string) => Promise<boolean>
   liveMissionId: string | null
 }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  useEffect(() => {
+    setConfirmingDelete(false)
+    setDeleting(false)
+  }, [task?.id, open])
+
   if (!task) return null
 
   const due = formatDue(task.due)
   const missionDriven = liveMissionId !== null && task.missionId === liveMissionId
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.done).length
+
+  async function handleConfirmDelete() {
+    if (!task || deleting) return
+    setDeleting(true)
+    const ok = await onDelete(task.id)
+    setDeleting(false)
+    if (ok) {
+      setConfirmingDelete(false)
+      onClose()
+    } else {
+      setConfirmingDelete(false)
+    }
+  }
 
   return (
     <Sheet
@@ -50,11 +74,43 @@ export function TaskDrawer({
       eyebrow="Task detail"
       title={task.title}
       footer={
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-            {SOURCE_LABEL[task.source]}
-          </span>
-          <Button variant="glass" size="sm" onClick={onClose}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {confirmingDelete ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+                {deleting ? 'Deleting…' : 'Confirm delete'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                Delete task
+              </button>
+              <span className="hidden font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase sm:inline">
+                {SOURCE_LABEL[task.source]}
+              </span>
+            </div>
+          )}
+          <Button variant="glass" size="sm" onClick={onClose} disabled={deleting}>
             Close
           </Button>
         </div>
@@ -117,7 +173,9 @@ export function TaskDrawer({
             })}
           </div>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Status changes are local to this demo and reset on reload.
+            {task.source === 'user'
+              ? 'Changes are saved privately to your account.'
+              : 'Status changes are local to this run.'}
           </p>
         </section>
 

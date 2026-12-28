@@ -28,7 +28,7 @@ type AgentFilter = 'all' | AgentId
 type PriorityFilter = 'all' | Priority
 
 export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter }) {
-  const { moveTask, toggleSubtask } = useMissionActions()
+  const { moveTask, toggleSubtask, deleteTask } = useMissionActions()
   const tasks = useMissionState((state) => state.tasks)
   const tasksStatus = useMissionState((state) => state.tasksStatus)
   const tasksError = useMissionState((state) => state.tasksError)
@@ -76,6 +76,17 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
     setDraggingId(null)
     setDragOver(null)
   }, [])
+
+  const handleDeleteTask = useCallback(
+    async (id: string) => {
+      const ok = await deleteTask(id)
+      if (ok) {
+        setOpenTaskId((current) => (current === id ? null : current))
+      }
+      return ok
+    },
+    [deleteTask],
+  )
 
   function clearFilters() {
     setQuery('')
@@ -256,6 +267,7 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
                       task={task}
                       dragging={draggingId === task.id}
                       onOpen={setOpenTaskId}
+                      onDelete={handleDeleteTask}
                       onDragStart={setDraggingId}
                       onDragEnd={handleDragEnd}
                     />
@@ -291,6 +303,7 @@ export function TasksView({ initialAgent = 'all' }: { initialAgent?: AgentFilter
         onClose={() => setOpenTaskId(null)}
         onMove={moveTask}
         onToggleSubtask={toggleSubtask}
+        onDelete={handleDeleteTask}
         liveMissionId={liveMissionId}
       />
 
