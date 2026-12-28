@@ -224,7 +224,7 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
           </span>
         </div>
         <p className="text-[11px] leading-relaxed text-zinc-400">
-          Isolated per user in Neon Postgres. Your chats, missions, and files stay private.
+          Private &amp; isolated per account.
         </p>
       </div>
     </div>

@@ -59,28 +59,28 @@ const START_CARDS = [
   {
     href: '/chat',
     title: 'AI Assistant',
-    description: 'Ask by text or voice in English, Telugu, or Hindi with live web sources.',
+    description: 'Chat or speak in Indian languages.',
     icon: MessageSquareText,
     accent: 'border-positive/25 bg-positive/10 text-positive',
   },
   {
     href: '/focus',
     title: 'Focus Mode',
-    description: 'Stop procrastinating with 5, 25, or 50-minute sprints saved to your streak.',
+    description: '5, 25, or 50-minute sprints.',
     icon: Target,
     accent: 'border-warning/25 bg-warning/10 text-warning',
   },
   {
     href: '/documents',
     title: 'Create Documents',
-    description: 'Generate real downloadable PDF, Word (.docx), and Markdown reports.',
+    description: 'PDF, DOCX & Markdown files.',
     icon: FilePlus2,
     accent: 'border-accent/25 bg-accent/10 text-accent',
   },
   {
     href: '/presentations',
     title: 'Create Presentations',
-    description: 'Build modern, animated PowerPoint (.pptx) decks in minutes.',
+    description: 'Animated PPTX slide decks.',
     icon: Presentation,
     accent: 'border-primary/25 bg-primary/10 text-primary',
   },
@@ -168,8 +168,8 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
               <h1 className="text-[1.9rem] font-semibold tracking-[-0.04em] text-white text-balance sm:text-[2.6rem] sm:leading-[1.06]">
                 Welcome back, {displayFirstName}.
               </h1>
-              <p className="max-w-lg text-sm leading-relaxed text-zinc-400 text-pretty">
-                Type a goal below and MissionZero will plan it, research it, and build real PDF, Word, or PowerPoint files — or pick a simple tool below to start in one click.
+              <p className="max-w-md text-sm text-zinc-400">
+                Turn any goal into finished work.
               </p>
             </div>
             <CommandComposer
@@ -348,14 +348,11 @@ export function DashboardView({ todayLabel }: { todayLabel: string }) {
           aria-expanded={showAdvanced}
           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0f0f12] px-4 py-3 text-left transition-colors hover:border-white/20"
         >
-          <span>
+          <div className="space-y-2.5">
             <span className="block text-sm font-medium text-white">
-              {showAdvanced ? 'Hide live workspace details & charts' : 'Show live 3D agent network, charts & activity'}
+              {showAdvanced ? 'Hide live charts & agent network' : 'More details & live charts'}
             </span>
-            <span className="mt-0.5 block text-xs text-zinc-400">
-              AI collaboration status, 3D agent graph, 14-day execution chart, and recent events.
-            </span>
-          </span>
+          </div>
           <ChevronDown
             aria-hidden="true"
             className={cn('size-4 shrink-0 text-zinc-400 transition-transform duration-150', showAdvanced && 'rotate-180')}

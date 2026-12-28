@@ -249,7 +249,7 @@ export function FocusSprintCard({
       <PanelHeading
         eyebrow="Stop procrastinating"
         title="Action Focus Sprint"
-        description="Defeat blank-page paralysis: pick an avoided task, break it into 3 tiny steps with Sarvam AI, or let MissionZero draft the starter deliverable while you focus."
+        description="Pick a task and start a quick sprint."
         action={
           <div className="flex items-center gap-2">
             {summary.streakDays > 0 ? (
