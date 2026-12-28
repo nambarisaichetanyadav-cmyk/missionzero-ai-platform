@@ -627,6 +627,12 @@ export function ChatView() {
     setOptimisticMessages([...messages, tempUserMsg])
 
     try {
+      let timeZone: string | undefined
+      try {
+        timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+      } catch {
+        timeZone = undefined
+      }
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -635,6 +641,7 @@ export function ChatView() {
           message: text,
           webSearch: webSearchMode,
           provider: providerMode,
+          timeZone,
         }),
       })
       const payload = (await response.json().catch(() => null)) as

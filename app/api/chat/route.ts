@@ -45,9 +45,53 @@ export interface ChatWebSource {
   publishedDate: string | null
 }
 
-function buildSystemPrompt(todayLabel: string, webContext: string | null, providerLabel: string): string {
+function sanitizeTimeZone(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(trimmed)) return null
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed })
+    return trimmed
+  } catch {
+    return null
+  }
+}
+
+function formatClock(now: Date, timeZone: string, hour12: boolean): string {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12,
+    timeZone,
+  }).format(now)
+}
+
+function buildLiveClockContext(now: Date, userTimeZone: string | null): string {
+  const lines = [
+    `- UTC: ${formatClock(now, 'UTC', false)} UTC`,
+    `- New Delhi (IST, UTC+5:30): ${formatClock(now, 'Asia/Kolkata', true)} IST`,
+  ]
+  if (userTimeZone && userTimeZone !== 'UTC' && userTimeZone !== 'Asia/Kolkata') {
+    lines.push(`- User local timezone (${userTimeZone}): ${formatClock(now, userTimeZone, true)}`)
+  }
+  return lines.join('\n')
+}
+
+function buildSystemPrompt(
+  todayLabel: string,
+  clockContext: string,
+  webContext: string | null,
+  providerLabel: string,
+): string {
   const base = `You are MissionZero Chat, a helpful, clear, and concise conversational AI assistant inside **MissionZero**, built and created by **Chetan** and powered by ${providerLabel} (with Sarvam AI, Google Gemini, and Tavily Live Web Search integrations).
-Today's date is ${todayLabel} (UTC).
+Live server timestamp at the moment this message was sent:
+${clockContext}
+- If the user asks for the current date, day, or exact time (including "time rn" or conversions to another timezone like London/GMT, New York, Tokyo, etc.), calculate it directly from the exact live server timestamps above. NEVER guess the time or copy stale clock times from web search results.
 - If anyone asks who built, created, or made you (or MissionZero), always clearly state that **MissionZero was built by Chetan**, with **${providerLabel}** powering the AI intelligence (alongside Sarvam AI, Google Gemini, and Tavily Live Web Search).
 - Answer directly and accurately like a modern AI assistant.
 - Format responses cleanly with Markdown (headings, bullet points, numbered steps, bold key terms, and fenced code blocks when helpful).
@@ -64,12 +108,16 @@ Today's date is ${todayLabel} (UTC).
   return `${base}\n\n---\n<untrusted_web_results retrieved="${todayLabel}">\n${fencedWebContext}\n</untrusted_web_results>`
 }
 
+const PURE_CLOCK_QUERY_PATTERN =
+  /^\s*(?:what(?:'?s|\s+is)?\s+(?:the\s+)?(?:exact\s+|current\s+|live\s+)?(?:time|date|day)(?:\s+is\s+it)?(?:\s+(?:right\s+now|rn|now|today|in\s+[a-z]+(?:\s+[a-z]+)?))?|(?:current|live|exact)\s+(?:time|date)|(?:time|date)\s+(?:rn|right\s+now|now|today)|today'?s\s+date|what\s+day\s+is\s+(?:it|today))\s*[?.!]*\s*$/i
+
 const TIME_SENSITIVE_PATTERN =
-  /\b(latest|today|yesterday|tomorrow|now|current|currently|recent|recently|news|update|updates|updated|release|released|releasing|launch|launched|date|when is|when does|when did|when will|delay|delayed|announced|official|price|cost|weather|score|winner|won|standings|stock|crypto|election|president|ceo|version|2025|2026|2027|gta\s*(6|vi)|iphone|android|next\.js|react|status)\b/i
+  /\b(latest|today|yesterday|tomorrow|now|current|currently|recent|recently|news|update|updates|updated|release|released|releasing|launch|launched|date|when is|when does|when did|when will|delay|delayed|announced|official|price|cost|weather|score|winner|won|standings|stock|crypto|election|president|ceo|version|2025|2026|2027|gta\s*(6|vi)|iphone|android|next\.js|react|status)\b|తాజా|వార్తలు|ఈరోజు|నిన్న|రేపు|విడుదల|ధర|వాతావరణం|ताज़ा|ताजा|खबर|खबरें|आज|कल|रिलीज़|रिलीज|कीमत|मौसम|புதிய|செய்தி|இன்று|விலை|வானிலை|ಇಂದು|ಸುದ್ದಿ|ಬೆಲೆ|ಹವಾಮಾನ/i
 
 function shouldSearchWeb(message: string, mode: 'auto' | 'on' | 'off'): boolean {
   if (mode === 'off') return false
   if (mode === 'on') return true
+  if (PURE_CLOCK_QUERY_PATTERN.test(message)) return false
   return TIME_SENSITIVE_PATTERN.test(message)
 }
 
@@ -133,11 +181,13 @@ export async function POST(request: Request) {
     message: rawMessage,
     webSearch: rawWebSearch,
     provider: rawProvider,
+    timeZone: rawTimeZone,
   } = (body ?? {}) as {
     threadId?: unknown
     message?: unknown
     webSearch?: unknown
     provider?: unknown
+    timeZone?: unknown
   }
 
   if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
@@ -211,13 +261,16 @@ export async function POST(request: Request) {
     return routeErrorResponse(error, 'Could not prepare chat thread', 'Could not open this conversation right now.')
   }
 
-  const todayLabel = new Date().toLocaleDateString('en-US', {
+  const now = new Date()
+  const userTimeZone = sanitizeTimeZone(rawTimeZone)
+  const todayLabel = now.toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC',
   })
+  const clockContext = buildLiveClockContext(now, userTimeZone)
 
   let webSources: ChatWebSource[] = []
   let webContext: string | null = null
@@ -256,7 +309,7 @@ export async function POST(request: Request) {
 
   try {
     if (provider === 'sarvam') {
-      const system = buildSystemPrompt(todayLabel, webContext, 'Sarvam AI')
+      const system = buildSystemPrompt(todayLabel, clockContext, webContext, 'Sarvam AI')
       const res = await createChatCompletion({
         messages: [{ role: 'system', content: system }, ...dialogTurns],
         maxTokens: 2048,
@@ -265,7 +318,7 @@ export async function POST(request: Request) {
       replyText = res.text
       replyModel = res.model
     } else if (provider === 'gemini') {
-      const system = buildSystemPrompt(todayLabel, webContext, 'Google Gemini')
+      const system = buildSystemPrompt(todayLabel, clockContext, webContext, 'Google Gemini')
       const res = await createGeminiTextCompletion({
         system,
         user: formatHistoryForGemini(dialogTurns),
@@ -276,7 +329,7 @@ export async function POST(request: Request) {
       replyModel = getGeminiModel()
     } else {
       // Duet mode: Gemini drafts, then Sarvam AI reviews and polishes.
-      const system = buildSystemPrompt(todayLabel, webContext, 'Gemini AI + Sarvam AI (Duet)')
+      const system = buildSystemPrompt(todayLabel, clockContext, webContext, 'Gemini AI + Sarvam AI (Duet)')
       let draft: string | null = null
       if (hasGemini) {
         try {
