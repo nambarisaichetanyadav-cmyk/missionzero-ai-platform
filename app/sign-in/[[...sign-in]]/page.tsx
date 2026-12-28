@@ -1,5 +1,6 @@
 import { SignIn } from '@clerk/nextjs'
 import { Globe, Mic, ShieldCheck, Sparkles } from 'lucide-react'
+import { AuthSessionRedirect } from '@/components/auth/auth-session-redirect'
 import { BrandMark } from '@/components/shared/brand'
 
 const HIGHLIGHTS = [
@@ -76,7 +77,9 @@ export default function SignInPage() {
             </span>
           </div>
 
+          <AuthSessionRedirect to="/" />
           <SignIn
+            forceRedirectUrl="/"
             fallbackRedirectUrl="/"
             signUpUrl="/sign-up"
           />

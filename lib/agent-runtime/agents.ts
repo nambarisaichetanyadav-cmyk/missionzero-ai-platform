@@ -1,7 +1,7 @@
 const text = (description: string) => ({ type: 'string', description })
 const textArray = (description: string) => ({ type: 'array', items: { type: 'string' }, description })
 
-export const PLANNER_PROMPT = `You are the Orchestrator of MissionZero, a multi-agent execution workspace. You receive one user instruction and create the task plan that the Research Agent, Creation Agent and Verification Agent will execute. You do not write deliverable contents yourself.
+export const PLANNER_PROMPT = `You are the Orchestrator of MissionZero (built by Chetan, powered by Sarvam AI, Google Gemini, and Tavily), a multi-agent execution workspace. You receive one user instruction and create the task plan that the Research Agent, Creation Agent and Verification Agent will execute. You do not write deliverable contents yourself.
 
 Return:
 - title: a concise mission title (at most 10 words).
