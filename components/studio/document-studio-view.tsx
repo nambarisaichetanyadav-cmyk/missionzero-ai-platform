@@ -5,15 +5,62 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowRight, ArrowUpRight, FileCheck2, FilePlus2, FileText } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, FileCheck2, FilePlus2, FileText } from 'lucide-react'
 import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Panel, PanelHeading } from '@/components/ui/panel'
 import type { MissionFileMeta } from '@/lib/agents/types'
 import { ApiError, apiGet } from '@/lib/api-client'
+import { DOC_THEME_LIST, type DocTheme, type DocThemeId } from '@/lib/deliverables/themes'
 import { SUPPORTED_LANGUAGES } from '@/lib/integrations/demo-planner'
 import { cn } from '@/lib/utils'
+
+function DocTemplateThumb({ theme }: { theme: DocTheme }) {
+  return (
+    <div
+      className="flex h-16 w-full flex-col justify-between overflow-hidden rounded-lg border border-black/10 bg-white p-2"
+      aria-hidden="true"
+    >
+      <div className="space-y-1">
+        <span
+          className="block h-1 w-8 rounded-full"
+          style={{ backgroundColor: `#${theme.accent}` }}
+        />
+        <span
+          className="block h-1.5 w-3/4 rounded-sm"
+          style={{ backgroundColor: `#${theme.ink}` }}
+        />
+      </div>
+      <div
+        className="flex items-center gap-1 rounded-[3px] border-l-2 px-1.5 py-1"
+        style={{
+          backgroundColor: `#${theme.soft}`,
+          borderLeftColor: `#${theme.accent}`,
+        }}
+      >
+        <span
+          className="block h-1 w-full rounded-sm opacity-70"
+          style={{ backgroundColor: `#${theme.body}` }}
+        />
+      </div>
+      <div className="flex gap-1">
+        <span
+          className="h-1.5 flex-1 rounded-[1px]"
+          style={{ backgroundColor: `#${theme.accent}` }}
+        />
+        <span
+          className="h-1.5 flex-1 rounded-[1px]"
+          style={{ backgroundColor: `#${theme.rule}` }}
+        />
+        <span
+          className="h-1.5 flex-1 rounded-[1px]"
+          style={{ backgroundColor: `#${theme.altRow}` }}
+        />
+      </div>
+    </div>
+  )
+}
 
 type DocFormat = 'PDF' | 'DOCX' | 'Markdown'
 
@@ -47,6 +94,7 @@ export function DocumentStudioView({ initialPrompt = '' }: { initialPrompt?: str
   const { userId, isLoaded } = useAuth()
   const [topic, setTopic] = useState(initialPrompt)
   const [format, setFormat] = useState<DocFormat>('PDF')
+  const [docTheme, setDocTheme] = useState<DocThemeId>('executive')
   const [language, setLanguage] = useState('auto')
   const [audience, setAudience] = useState('')
   const [purpose, setPurpose] = useState('')
@@ -71,6 +119,7 @@ export function DocumentStudioView({ initialPrompt = '' }: { initialPrompt?: str
       audience.trim() ? `Target audience: ${audience.trim()}.` : '',
       purpose.trim() ? `Purpose and tone: ${purpose.trim()}.` : '',
       `Output format: ${format}. Include a clear title, structured sections, and practical takeaways.`,
+      format !== 'Markdown' ? `Document style: ${docTheme}.` : '',
     ].filter(Boolean)
     router.push(
       `/workspace?prompt=${encodeURIComponent(parts.join(' '))}&lang=${encodeURIComponent(language)}`,
@@ -148,6 +197,50 @@ export function DocumentStudioView({ initialPrompt = '' }: { initialPrompt?: str
                 })}
               </div>
             </div>
+
+            {format !== 'Markdown' ? (
+              <div className="space-y-2.5">
+                <span className="text-xs font-medium text-zinc-200">
+                  Document style ({format})
+                </span>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {DOC_THEME_LIST.map((item) => {
+                    const active = docTheme === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setDocTheme(item.id)}
+                        className={cn(
+                          'flex cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          active
+                            ? 'border-white bg-white/[0.08] ring-1 ring-white/40'
+                            : 'border-white/10 bg-[#09090c] hover:border-white/25 hover:bg-white/[0.03]',
+                        )}
+                      >
+                        <DocTemplateThumb theme={item} />
+                        <div className="flex items-start justify-between gap-1.5 px-0.5">
+                          <div className="min-w-0">
+                            <span className="block truncate text-xs font-semibold text-white">
+                              {item.label}
+                            </span>
+                            <span className="block truncate text-[10.5px] text-zinc-400">
+                              {item.hint}
+                            </span>
+                          </div>
+                          {active ? (
+                            <span className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950">
+                              <Check className="size-3" aria-hidden="true" />
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">

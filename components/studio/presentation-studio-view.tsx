@@ -5,25 +5,98 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowRight, ArrowUpRight, FileCheck2, Presentation } from 'lucide-react'
+import { Check, ArrowRight, ArrowUpRight, FileCheck2, Presentation, Sparkles } from 'lucide-react'
 import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Panel, PanelHeading } from '@/components/ui/panel'
 import type { MissionFileMeta } from '@/lib/agents/types'
 import { ApiError, apiGet } from '@/lib/api-client'
+import {
+  PPTX_THEME_CATEGORIES,
+  PPTX_THEME_LIST,
+  type PptxTheme,
+  type PptxThemeCategory,
+} from '@/lib/deliverables/themes'
 import { SUPPORTED_LANGUAGES } from '@/lib/integrations/demo-planner'
 import { cn } from '@/lib/utils'
 
 const SLIDE_COUNTS = [6, 8, 10, 12] as const
 
-const DESIGN_THEMES = [
-  { id: 'auto', label: 'Auto-match', hint: 'Matches topic automatically' },
-  { id: 'carbon', label: 'Carbon Dark', hint: 'Modern executive & AI' },
-  { id: 'obsidian', label: 'Obsidian Tech', hint: 'Cyan & violet tech decks' },
-  { id: 'emerald', label: 'Emerald Research', hint: 'Healthcare, science & climate' },
-  { id: 'editorial', label: 'Editorial Light', hint: 'Clean academic & classrooms' },
-] as const
+function SlideTemplateThumb({ theme }: { theme: PptxTheme }) {
+  return (
+    <div
+      className="relative grid h-16 w-full grid-cols-2 gap-1 overflow-hidden rounded-lg border border-white/10 p-1.5"
+      style={{ backgroundColor: '#09090C' }}
+      aria-hidden="true"
+    >
+      {/* Mini cover slide */}
+      <div
+        className="relative flex flex-col justify-between overflow-hidden rounded-[4px] p-1.5"
+        style={{ backgroundColor: `#${theme.darkBg}` }}
+      >
+        <span
+          className="absolute -right-2 -top-2 size-6 rounded-full opacity-35"
+          style={{ backgroundColor: `#${theme.accentBright}` }}
+        />
+        <span
+          className="h-1 w-5 rounded-full"
+          style={{ backgroundColor: `#${theme.accentBright}` }}
+        />
+        <div className="space-y-0.5">
+          <span
+            className="block h-1.5 w-4/5 rounded-sm"
+            style={{ backgroundColor: `#${theme.darkText}` }}
+          />
+          <span
+            className="block h-1 w-3/5 rounded-sm opacity-65"
+            style={{ backgroundColor: `#${theme.darkMuted}` }}
+          />
+        </div>
+      </div>
+
+      {/* Mini content slide */}
+      <div
+        className="flex flex-col justify-between overflow-hidden rounded-[4px] border p-1.5"
+        style={{
+          backgroundColor: `#${theme.slideBg}`,
+          borderColor: `#${theme.cardBorder}`,
+        }}
+      >
+        <span
+          className="h-1 w-2/3 rounded-sm"
+          style={{ backgroundColor: `#${theme.ink}` }}
+        />
+        <div className="grid grid-cols-2 gap-0.5">
+          <div
+            className="h-5 rounded-[2px] border p-0.5"
+            style={{
+              backgroundColor: `#${theme.cardBg}`,
+              borderColor: `#${theme.cardBorder}`,
+            }}
+          >
+            <span
+              className="block h-0.5 w-2 rounded-full"
+              style={{ backgroundColor: `#${theme.accent}` }}
+            />
+          </div>
+          <div
+            className="h-5 rounded-[2px] border p-0.5"
+            style={{
+              backgroundColor: `#${theme.cardBg}`,
+              borderColor: `#${theme.cardBorder}`,
+            }}
+          >
+            <span
+              className="block h-0.5 w-2 rounded-full"
+              style={{ backgroundColor: `#${theme.secondary}` }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 const DECK_STARTERS = [
   {
@@ -53,9 +126,15 @@ export function PresentationStudioView({ initialPrompt = '' }: { initialPrompt?:
   const [topic, setTopic] = useState(initialPrompt)
   const [slideCount, setSlideCount] = useState<number>(10)
   const [theme, setTheme] = useState<string>('auto')
+  const [category, setCategory] = useState<PptxThemeCategory>('all')
   const [language, setLanguage] = useState('auto')
   const [audience, setAudience] = useState('')
   const [purpose, setPurpose] = useState('')
+
+  const visibleThemes =
+    category === 'all'
+      ? PPTX_THEME_LIST
+      : PPTX_THEME_LIST.filter((item) => item.category === category)
 
   const filesRequest = useSWR<{ ok: true; files: MissionFileMeta[] }>(
     isLoaded && userId ? ['/api/files', userId] : null,
@@ -168,22 +247,41 @@ export function PresentationStudioView({ initialPrompt = '' }: { initialPrompt?:
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <span className="text-xs font-medium text-zinc-200">Design theme</span>
-              <div className="flex flex-wrap gap-1.5">
-                {DESIGN_THEMES.map((item) => {
-                  const active = theme === item.id
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-zinc-200">
+                  Template style
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTheme('auto')}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                    theme === 'auto'
+                      ? 'border-white bg-white text-zinc-950'
+                      : 'border-white/10 bg-[#09090c] text-zinc-300 hover:border-white/25 hover:text-white',
+                  )}
+                >
+                  <Sparkles className="size-3" aria-hidden="true" />
+                  Auto-match topic
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Template categories">
+                {PPTX_THEME_CATEGORIES.map((item) => {
+                  const active = category === item.id
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      title={item.hint}
-                      onClick={() => setTheme(item.id)}
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setCategory(item.id)}
                       className={cn(
-                        'cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors',
+                        'cursor-pointer rounded-full border px-2.5 py-1 text-[11px] transition-colors',
                         active
-                          ? 'border-white bg-white text-zinc-950'
-                          : 'border-white/10 bg-[#09090c] text-zinc-300 hover:border-white/25 hover:text-white',
+                          ? 'border-accent/50 bg-accent/15 text-accent'
+                          : 'border-white/10 bg-transparent text-zinc-400 hover:border-white/20 hover:text-zinc-200',
                       )}
                     >
                       {item.label}
@@ -191,6 +289,46 @@ export function PresentationStudioView({ initialPrompt = '' }: { initialPrompt?:
                   )
                 })}
               </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleThemes.map((item) => {
+                  const active = theme === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setTheme(item.id)}
+                      className={cn(
+                        'group relative flex cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active
+                          ? 'border-white bg-white/[0.08] ring-1 ring-white/40'
+                          : 'border-white/10 bg-[#09090c] hover:border-white/25 hover:bg-white/[0.03]',
+                      )}
+                    >
+                      <SlideTemplateThumb theme={item} />
+                      <div className="flex items-start justify-between gap-1.5 px-0.5">
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-white">
+                            {item.label}
+                          </span>
+                          <span className="block truncate text-[10.5px] text-zinc-400">
+                            {item.hint}
+                          </span>
+                        </div>
+                        {active ? (
+                          <span className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950">
+                            <Check className="size-3" aria-hidden="true" />
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                12 original 2026 studio themes built natively for PowerPoint — with transitions, cards &amp; Indic font shaping.
+              </p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

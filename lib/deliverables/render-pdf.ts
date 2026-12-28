@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
 import { blocksToPlainText, extractDocumentTitle, parseMarkdown, type Block } from './markdown'
+import { resolveDocTheme } from './themes'
 
 export interface RenderContext {
   title: string
@@ -9,6 +10,8 @@ export interface RenderContext {
   missionTitle: string
   format: string
   generatedAt: string
+  /** Optional full mission prompt / explicit style preference for theme selection. */
+  styleHint?: string
 }
 
 export interface RenderedDocument {
@@ -26,13 +29,6 @@ const BOTTOM = 64
 const CONTENT_WIDTH = PAGE_WIDTH - LEFT - RIGHT
 const BOTTOM_LIMIT = PAGE_HEIGHT - BOTTOM
 
-const INK = '#12202F'
-const BODY = '#243546'
-const MUTED = '#5E7182'
-const ACCENT = '#0E7490'
-const ACCENT_DARK = '#0B4D60'
-const SOFT = '#E9F4F7'
-const RULE = '#D5E0E6'
 const WHITE = '#FFFFFF'
 
 type FontSet = { body: string; bold: string; hasLatin: boolean }
@@ -177,6 +173,16 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
     doc.on('data', (chunk: Buffer) => chunks.push(chunk))
     doc.on('error', (error: Error) => reject(error))
     doc.on('end', () => resolve({ buffer: Buffer.concat(chunks), previewText: logicalText, logicalText }))
+
+    const theme = resolveDocTheme(ctx.styleHint, `${title} ${ctx.missionTitle}`)
+    const INK = `#${theme.ink}`
+    const BODY = `#${theme.body}`
+    const MUTED = `#${theme.muted}`
+    const ACCENT = `#${theme.accent}`
+    const ACCENT_DARK = `#${theme.accentDark}`
+    const SOFT = `#${theme.soft}`
+    const RULE = `#${theme.rule}`
+    const ALT_ROW = `#${theme.altRow}`
 
     const fontSet = resolveFonts(doc, `${logicalText} ${ctx.missionTitle}`)
     fonts.body = fontSet.body
@@ -386,7 +392,7 @@ export async function renderMarkdownPdf(markdown: string, ctx: RenderContext): P
           y = TOP
           paintRow(safeHeaders, true, ACCENT, WHITE)
         }
-        paintRow(row, false, rowIndex % 2 === 1 ? '#F3F8FA' : WHITE, BODY)
+        paintRow(row, false, rowIndex % 2 === 1 ? ALT_ROW : WHITE, BODY)
       })
       y += 14
     }

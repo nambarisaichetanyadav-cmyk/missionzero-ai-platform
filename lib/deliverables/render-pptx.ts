@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
 import type { RenderContext, RenderedDocument } from './render-pdf'
+import { resolvePptxTheme, type PptxTheme as DeckTheme } from './themes'
 
 export interface DeckSlide {
   title: string
@@ -14,123 +15,10 @@ export interface DeckContent {
   slides: DeckSlide[]
 }
 
-interface DeckTheme {
-  id: 'carbon' | 'obsidian' | 'emerald' | 'editorial'
-  darkBg: string
-  darkSurface: string
-  darkBorder: string
-  darkText: string
-  darkMuted: string
-  slideBg: string
-  cardBg: string
-  cardBorder: string
-  ink: string
-  body: string
-  muted: string
-  accent: string
-  accentBright: string
-  accentSoft: string
-  secondary: string
-  allDark: boolean
-}
-
-const THEMES: Record<DeckTheme['id'], DeckTheme> = {
-  carbon: {
-    id: 'carbon',
-    darkBg: '09090B',
-    darkSurface: '141418',
-    darkBorder: '27272A',
-    darkText: 'FAFAFA',
-    darkMuted: 'A1A1AA',
-    slideBg: 'F6F7F9',
-    cardBg: 'FFFFFF',
-    cardBorder: 'E4E4E7',
-    ink: '09090B',
-    body: '3F3F46',
-    muted: '71717A',
-    accent: '059669',
-    accentBright: '34D399',
-    accentSoft: 'ECFDF5',
-    secondary: '0891B2',
-    allDark: false,
-  },
-  obsidian: {
-    id: 'obsidian',
-    darkBg: '070B14',
-    darkSurface: '111827',
-    darkBorder: '1F2937',
-    darkText: 'F8FAFC',
-    darkMuted: '94A3B8',
-    slideBg: '0B1120',
-    cardBg: '131C31',
-    cardBorder: '24324D',
-    ink: 'F8FAFC',
-    body: 'CBD5E1',
-    muted: '94A3B8',
-    accent: '22D3EE',
-    accentBright: '67E8F9',
-    accentSoft: '0E2A3B',
-    secondary: '10B981',
-    allDark: true,
-  },
-  emerald: {
-    id: 'emerald',
-    darkBg: '051A16',
-    darkSurface: '0D2B24',
-    darkBorder: '16473B',
-    darkText: 'F0FDF9',
-    darkMuted: '99C7BC',
-    slideBg: 'F4FAF8',
-    cardBg: 'FFFFFF',
-    cardBorder: 'D1E7E0',
-    ink: '052E26',
-    body: '284A42',
-    muted: '5B7A72',
-    accent: '0D9488',
-    accentBright: '2DD4BF',
-    accentSoft: 'CCFBF1',
-    secondary: '0284C7',
-    allDark: false,
-  },
-  editorial: {
-    id: 'editorial',
-    darkBg: '111827',
-    darkSurface: '1E293B',
-    darkBorder: '334155',
-    darkText: 'F8FAFC',
-    darkMuted: 'CBD5E1',
-    slideBg: 'FAF8F5',
-    cardBg: 'FFFFFF',
-    cardBorder: 'E7E2D9',
-    ink: '111827',
-    body: '374151',
-    muted: '6B7280',
-    accent: '0F766E',
-    accentBright: 'F59E0B',
-    accentSoft: 'FEF3C7',
-    secondary: 'D97706',
-    allDark: false,
-  },
-}
-
 const SLIDE_W = 13.333
 const SLIDE_H = 7.5
 const MARGIN_X = 0.65
 const INDIC_PATTERN = /[\u0900-\u0DFF]/
-
-function pickTheme(source: string, hasIndic: boolean): DeckTheme {
-  const lower = source.toLowerCase()
-  if (/(pitch|launch|keynote|product|future|space|cyber|quantum|robotics|startup|vision|os\b|neural|gpu)/.test(lower)) {
-    return THEMES.obsidian
-  }
-  if (/(finance|revenue|market|growth|invest|budget|sustainab|green|climate|health|medical|education|roadmap|study)/.test(lower)) {
-    return THEMES.emerald
-  }
-  if (hasIndic || /(story|history|culture|moral|ethics|values|book|literature|guide|overview|research|report|policy|నీతి|పరిచయం|ఇతిహాసం|కథ|इतिहास|संस्कृति)/.test(lower)) {
-    return THEMES.editorial
-  }
-  return THEMES.carbon
-}
 
 function stripInvalidXmlChars(value: string): string {
   // Remove XML 1.0 illegal control characters that break PowerPoint / JSZip parsers.
@@ -983,7 +871,7 @@ export async function renderDeckPptx(rawDeck: DeckContent, ctx: RenderContext): 
     .join('\n\n')
   const hasIndic = INDIC_PATTERN.test(`${logicalText} ${ctx.missionTitle}`)
   const fontFace = hasIndic ? 'Nirmala UI' : 'Calibri'
-  const theme = pickTheme(`${deck.title} ${ctx.missionTitle}`, hasIndic)
+  const theme = resolvePptxTheme(ctx.styleHint, `${deck.title} ${ctx.missionTitle}`, hasIndic)
   const totalSlides = deck.slides.length + 1
 
   const dateLabel = new Intl.DateTimeFormat('en-GB', {

@@ -249,6 +249,7 @@ export async function createDeliverable(input: CreationRequest & { runId: string
     missionTitle: plan.title,
     format: spec.format,
     generatedAt,
+    styleHint: input.prompt,
   }
   const rendered = await renderDeliverable(spec, content, ctx)
   const fileId = `file_${input.runId.replace(/^run_/, '')}_${spec.id}`

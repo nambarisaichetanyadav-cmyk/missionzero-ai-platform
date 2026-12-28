@@ -16,14 +16,8 @@ import {
 } from 'docx'
 import { blocksToPlainText, extractDocumentTitle, parseMarkdown, type Block } from './markdown'
 import type { RenderContext, RenderedDocument } from './render-pdf'
+import { resolveDocTheme, type DocTheme } from './themes'
 
-const INK = '12202F'
-const BODY = '243546'
-const MUTED = '5E7182'
-const ACCENT = '0E7490'
-const ACCENT_DARK = '0B4D60'
-const SOFT = 'E9F4F7'
-const RULE = 'D5E0E6'
 const WHITE = 'FFFFFF'
 
 const border = (color: string, size = 4) => ({ style: BorderStyle.SINGLE, size, color })
@@ -84,28 +78,29 @@ function tableCell(
   cell: string,
   widthPercent: number,
   fonts: DocxFontSpec,
+  theme: DocTheme,
   options: { header?: boolean; alt?: boolean } = {},
 ): TableCell {
   return new TableCell({
     width: { size: widthPercent, type: WidthType.PERCENTAGE },
     shading: options.header
-      ? { type: ShadingType.CLEAR, fill: ACCENT, color: 'auto' }
+      ? { type: ShadingType.CLEAR, fill: theme.accent, color: 'auto' }
       : options.alt
-        ? { type: ShadingType.CLEAR, fill: 'F3F8FA', color: 'auto' }
+        ? { type: ShadingType.CLEAR, fill: theme.altRow, color: 'auto' }
         : undefined,
     margins: { top: 80, bottom: 80, left: 120, right: 120 },
     children: [
       new Paragraph({
         spacing: { after: 0, line: 260 },
         children: [
-          makeRun(cell || ' ', { bold: Boolean(options.header), color: options.header ? WHITE : BODY, size: 18 }, fonts),
+          makeRun(cell || ' ', { bold: Boolean(options.header), color: options.header ? WHITE : theme.body, size: 18 }, fonts),
         ],
       }),
     ],
   })
 }
 
-function buildTable(block: Extract<Block, { type: 'table' }>, fonts: DocxFontSpec): Table {
+function buildTable(block: Extract<Block, { type: 'table' }>, fonts: DocxFontSpec, theme: DocTheme): Table {
   const columnCount = Math.min(block.headers.length, 6)
   if (columnCount === 0) return new Table({ rows: [] })
   const headers = block.headers.slice(0, columnCount)
@@ -115,36 +110,36 @@ function buildTable(block: Extract<Block, { type: 'table' }>, fonts: DocxFontSpe
 
   const headerRow = new TableRow({
     tableHeader: true,
-    children: headers.map((header, index) => tableCell(header, widthFor(index), fonts, { header: true })),
+    children: headers.map((header, index) => tableCell(header, widthFor(index), fonts, theme, { header: true })),
   })
   const bodyRows = block.rows.map(
     (row, rowIndex) =>
       new TableRow({
-        children: headers.map((_, index) => tableCell(row[index] ?? '', widthFor(index), fonts, { alt: rowIndex % 2 === 1 })),
+        children: headers.map((_, index) => tableCell(row[index] ?? '', widthFor(index), fonts, theme, { alt: rowIndex % 2 === 1 })),
       }),
   )
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: {
-      top: border(RULE),
-      bottom: border(RULE),
-      left: border(RULE),
-      right: border(RULE),
-      insideHorizontal: border(RULE),
-      insideVertical: border(RULE),
+      top: border(theme.rule),
+      bottom: border(theme.rule),
+      left: border(theme.rule),
+      right: border(theme.rule),
+      insideHorizontal: border(theme.rule),
+      insideVertical: border(theme.rule),
     },
     rows: [headerRow, ...bodyRows],
   })
 }
 
-function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)[] {
+function blockToChildren(block: Block, fonts: DocxFontSpec, theme: DocTheme): (Paragraph | Table)[] {
   if (block.type === 'heading') {
     if (block.level === 1) {
       return [
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
-          children: [makeRun(block.text, { bold: true, color: INK, size: 34 }, fonts)],
+          children: [makeRun(block.text, { bold: true, color: theme.ink, size: 34 }, fonts)],
         }),
       ]
     }
@@ -152,9 +147,9 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
       return [
         new Paragraph({
           heading: HeadingLevel.HEADING_2,
-          border: { bottom: border(ACCENT, 8) },
+          border: { bottom: border(theme.accent, 8) },
           spacing: { before: 320, after: 160 },
-          children: [makeRun(block.text, { bold: true, color: INK, size: 28 }, fonts)],
+          children: [makeRun(block.text, { bold: true, color: theme.ink, size: 28 }, fonts)],
         }),
       ]
     }
@@ -162,7 +157,7 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
       new Paragraph({
         heading: HeadingLevel.HEADING_3,
         spacing: { before: 240, after: 100 },
-        children: [makeRun(block.text, { bold: true, color: ACCENT_DARK, size: 23 }, fonts)],
+        children: [makeRun(block.text, { bold: true, color: theme.accentDark, size: 23 }, fonts)],
       }),
     ]
   }
@@ -171,7 +166,7 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
     return [
       new Paragraph({
         spacing: { after: 180, line: 300 },
-        children: [makeRun(block.text, { color: BODY, size: 20 }, fonts)],
+        children: [makeRun(block.text, { color: theme.body, size: 20 }, fonts)],
       }),
     ]
   }
@@ -182,7 +177,7 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
         new Paragraph({
           bullet: { level: 0 },
           spacing: { after: 80, line: 290 },
-          children: [makeRun(item, { color: BODY, size: 20 }, fonts)],
+          children: [makeRun(item, { color: theme.body, size: 20 }, fonts)],
         }),
     )
   }
@@ -194,8 +189,8 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
           indent: { left: 480, hanging: 280 },
           spacing: { after: 80, line: 290 },
           children: [
-            makeRun(`${index + 1}.  `, { bold: true, color: ACCENT_DARK, size: 20 }, fonts),
-            makeRun(item, { color: BODY, size: 20 }, fonts),
+            makeRun(`${index + 1}.  `, { bold: true, color: theme.accentDark, size: 20 }, fonts),
+            makeRun(item, { color: theme.body, size: 20 }, fonts),
           ],
         }),
     )
@@ -204,16 +199,16 @@ function blockToChildren(block: Block, fonts: DocxFontSpec): (Paragraph | Table)
   if (block.type === 'callout') {
     return [
       new Paragraph({
-        shading: { type: ShadingType.CLEAR, fill: SOFT, color: 'auto' },
-        border: { left: { style: BorderStyle.SINGLE, size: 20, color: ACCENT, space: 12 } },
+        shading: { type: ShadingType.CLEAR, fill: theme.soft, color: 'auto' },
+        border: { left: { style: BorderStyle.SINGLE, size: 20, color: theme.accent, space: 12 } },
         indent: { left: 200, right: 160 },
         spacing: { before: 160, after: 260, line: 300 },
-        children: [makeRun(block.text, { color: BODY, size: 19 }, fonts)],
+        children: [makeRun(block.text, { color: theme.body, size: 19 }, fonts)],
       }),
     ]
   }
 
-  return [buildTable(block, fonts)]
+  return [buildTable(block, fonts, theme)]
 }
 
 export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): Promise<RenderedDocument> {
@@ -221,6 +216,12 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
   const { title, blocks } = extractDocumentTitle(parsed, ctx.title)
   const logicalText = [title, ctx.subtitle, blocksToPlainText(blocks)].filter(Boolean).join('\n\n')
   const fonts = resolveDocxFonts(`${logicalText} ${ctx.missionTitle}`)
+  const theme = resolveDocTheme(ctx.styleHint, `${title} ${ctx.missionTitle}`)
+  const INK = theme.ink
+  const BODY = theme.body
+  const MUTED = theme.muted
+  const ACCENT = theme.accent
+  const ACCENT_DARK = theme.accentDark
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -263,7 +264,7 @@ export async function renderMarkdownDocx(markdown: string, ctx: RenderContext): 
   )
 
   for (const block of blocks) {
-    children.push(...blockToChildren(block, fonts))
+    children.push(...blockToChildren(block, fonts, theme))
   }
 
   if (blocks.length === 0) {
