@@ -601,7 +601,7 @@ function createMissionStore(): MissionStore {
         const task = state.tasks.find((item) => item.id === id)
         if (!task || task.status === status) return
         dispatch({ type: 'move_task', id, status })
-        if (state.tasksPersistent && task.source === 'user') {
+        if (task.source === 'user') {
           queueTaskPatch(id, { status })
         }
       },
@@ -610,7 +610,7 @@ function createMissionStore(): MissionStore {
         if (!task) return
         dispatch({ type: 'toggle_subtask', taskId, subtaskId })
         const updated = state.tasks.find((item) => item.id === taskId)
-        if (state.tasksPersistent && task.source === 'user' && updated) {
+        if (task.source === 'user' && updated) {
           queueTaskPatch(taskId, { subtasks: updated.subtasks })
         }
       },
@@ -641,7 +641,7 @@ function createMissionStore(): MissionStore {
         const task = state.tasks.find((item) => item.id === id)
         if (!task) return false
 
-        if (state.tasksPersistent && task.source === 'user') {
+        if (task.source === 'user') {
           const pendingPatch = patchQueues.get(id)
           if (pendingPatch) await pendingPatch.catch(() => {})
 

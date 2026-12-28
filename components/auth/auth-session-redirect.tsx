@@ -15,7 +15,8 @@ export function AuthSessionRedirect({ to = '/' }: { to?: string }) {
   useEffect(() => {
     if (!isLoaded || !userId || redirectedRef.current) return
     redirectedRef.current = true
-    window.location.replace(to)
+    const safeTarget = to.startsWith('/') && !to.startsWith('//') ? to : '/'
+    window.location.replace(safeTarget)
   }, [isLoaded, userId, to])
 
   return null

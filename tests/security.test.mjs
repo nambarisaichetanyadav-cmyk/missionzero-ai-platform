@@ -163,6 +163,21 @@ test('Focus Mode validates taskId and missionId ownership before storing', () =>
   assert.ok(src.includes('and(eq(missionRuns.id, rawMissionId), eq(missionRuns.userId, input.userId))'))
 })
 
+test('Task deletion enforces auth, id format, and owner-scoped delete', () => {
+  const routeSrc = read('app/api/tasks/[id]/route.ts')
+  assert.ok(routeSrc.includes('export async function DELETE'))
+  assert.ok(routeSrc.includes('TASK_ID_PATTERN.test(id)'))
+  assert.ok(routeSrc.includes('deleteTask(id, userId)'))
+
+  const storeSrc = read('lib/tasks/store.ts')
+  assert.ok(storeSrc.includes('and(eq(tasksTable.id, id), eq(tasksTable.userId, userId))'))
+})
+
+test('AuthSessionRedirect blocks external or protocol-relative redirects', () => {
+  const src = read('components/auth/auth-session-redirect.tsx')
+  assert.ok(src.includes("to.startsWith('/') && !to.startsWith('//')"))
+})
+
 test('no hardcoded secrets or dangerous execution sinks in source tree', () => {
   const secretRe = /sk_live_[A-Za-z0-9]+|sk_test_[A-Za-z0-9]+|AIzaSy[A-Za-z0-9_-]{20,}|tvly-[A-Za-z0-9]{15,}|-----BEGIN (RSA |EC |)PRIVATE KEY-----/
   const sinkRe = /\beval\s*\(|new Function\s*\(|child_process|sql\.raw\s*\(/
