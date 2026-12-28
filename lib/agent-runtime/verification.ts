@@ -27,12 +27,13 @@ interface UrlRef {
 
 function parseUrl(raw: string): UrlRef | null {
   try {
-    const url = new URL(raw.replace(/[.,;:]+$/, ''))
+    const cleaned = raw.replace(/[.,;:!*_~\])]+$/, '')
+    const url = new URL(cleaned)
     return {
-      raw,
+      raw: cleaned,
       host: url.hostname.toLowerCase().replace(/^www\./, ''),
       path: url.pathname.replace(/\/+$/, '').toLowerCase(),
-      label: raw,
+      label: cleaned,
     }
   } catch {
     return null
@@ -53,10 +54,25 @@ function extractUrls(text: string): UrlRef[] {
   return found
 }
 
+function normalizeHost(host: string): string {
+  return host.toLowerCase().replace(/^(?:www|m)\./, '').replace(/\.m\./, '.')
+}
+
+function hostsMatch(a: string, b: string): boolean {
+  const na = normalizeHost(a)
+  const nb = normalizeHost(b)
+  if (na === nb) return true
+  // Only match direct subdomains of the exact retrieved host (blocks sibling-site spoofing on shared roots like .gov.in).
+  const shorter = na.length <= nb.length ? na : nb
+  if (shorter.split('.').length < 2) return false
+  if (/^(co|gov|org|edu|ac|net)\.[a-z]{2}$/.test(shorter)) return false
+  return na.endsWith(`.${nb}`) || nb.endsWith(`.${na}`)
+}
+
 /** A cited URL is grounded when it points at a retrieved source's host and path (or a prefix of it, for wrapped PDF text). */
 function isSupportedUrl(found: UrlRef, allowed: UrlRef[]): boolean {
   return allowed.some((entry) => {
-    if (entry.host !== found.host) return false
+    if (!hostsMatch(entry.host, found.host)) return false
     if (!entry.path || !found.path) return true
     return entry.path.startsWith(found.path) || found.path.startsWith(entry.path)
   })

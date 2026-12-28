@@ -68,9 +68,11 @@ export type StructuredAiCompletion = { data: unknown; requestId: string | null }
 export type TextAiCompletion = { text: string; requestId: string | null } & AiCompletionMeta
 
 /** Share of a step's budget reserved for Gemini's draft when Sarvam reviews after it. */
-const LEAD_SHARE = 0.58
+const LEAD_SHARE = 0.62
 const MIN_LEAD_BUDGET_MS = 3000
 const MIN_REVIEW_BUDGET_MS = 4000
+/** Cap Sarvam's optional review pass so a stalled review never starves later pipeline steps. */
+const MAX_REVIEW_BUDGET_MS = 26_000
 const MIN_TAKEOVER_BUDGET_MS = 6000
 const MAX_REASON_CHARS = 240
 const MAX_REVIEW_DRAFT_CHARS = 16_000
@@ -273,7 +275,7 @@ async function runTeamStep<T extends CompletionResult>(call: TeamStepCall<T>): P
     }
 
     // 2. Sarvam reviews the draft and returns the final answer.
-    const reviewTimeout = remaining()
+    const reviewTimeout = Math.min(remaining(), MAX_REVIEW_BUDGET_MS)
     const reviewStartedAt = Date.now()
     if (reviewTimeout < MIN_REVIEW_BUDGET_MS) {
       steps.push(

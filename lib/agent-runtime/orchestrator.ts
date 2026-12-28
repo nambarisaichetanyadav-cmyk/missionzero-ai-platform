@@ -22,14 +22,14 @@ import { buildResearchQueries, researchMission } from './research'
 import { loadRun, saveGeneratedFile, saveRun, setRunFilesVerified } from './store'
 import { toFileInspection, verifyDeliverables } from './verification'
 
-const RUN_BUDGET_MS = 270_000
+const RUN_BUDGET_MS = 282_000
 const MAX_REVISIONS = 2
 const PLANNING_TIMEOUT_MS = 45_000
-const RESEARCH_TIMEOUT_MS = 50_000
-const RESEARCH_WEB_TIMEOUT_MS = 30_000
+const RESEARCH_TIMEOUT_MS = 48_000
+const RESEARCH_WEB_TIMEOUT_MS = 22_000
 const RESEARCH_MAX_SOURCES = 6
-const CREATION_TIMEOUT_MS = 90_000
-const VERIFICATION_TIMEOUT_MS = 50_000
+const CREATION_TIMEOUT_MS = 85_000
+const VERIFICATION_TIMEOUT_MS = 45_000
 const MIN_CALL_BUDGET_MS = 8_000
 const MAX_EVENT_CHARS = 600
 
@@ -449,6 +449,38 @@ export async function executeMissionRun(runId: string, userId: string): Promise<
       })
     } catch (error) {
       throw toRunFailure('Research Agent web search', error)
+    }
+    if (webResearch.sources.length === 0 && deadlineAt - Date.now() > 25_000) {
+      // Retry once with broader queries (helps non-English or overly specific topics).
+      const fallbackQueries = Array.from(
+        new Set(
+          [record.plan.title, record.prompt.replace(/\s+/g, ' ').trim().slice(0, 140)].filter(
+            (q) => q.length >= 4 && !researchQueries.includes(q),
+          ),
+        ),
+      )
+      if (fallbackQueries.length > 0) {
+        addEvent(record, {
+          stage: 'research',
+          agent: 'research',
+          kind: 'warning',
+          message: `Initial search returned no sources — retrying once with broader queries: ${fallbackQueries.join('; ')}.`,
+        })
+        await saveRun(record, userId)
+        try {
+          webResearch = await runWebResearch({
+            queries: fallbackQueries,
+            maxSources: RESEARCH_MAX_SOURCES,
+            timeoutMs: Math.min(18_000, Math.max(5000, Math.round((deadlineAt - Date.now()) / 3))),
+            onProgress: async (update) => {
+              applyResearchProgress(record, update)
+              await saveRun(record, userId)
+            },
+          })
+        } catch (error) {
+          console.warn('[missionzero] Fallback web research failed:', error instanceof Error ? error.message : error)
+        }
+      }
     }
     if (webResearch.sources.length === 0) {
       throw new RunFailure(

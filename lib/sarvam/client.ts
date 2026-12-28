@@ -84,7 +84,38 @@ function upstreamDetail(payload: unknown): string {
   return ''
 }
 
+const RETRYABLE_SARVAM_HTTP_CODES = new Set<SarvamErrorCode>(['network', 'rate_limited', 'upstream'])
+
 async function postCompletion(
+  apiKey: string,
+  body: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<Record<string, unknown>> {
+  const deadlineAt = Date.now() + timeoutMs
+  let lastError: SarvamError | null = null
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const remaining = deadlineAt - Date.now()
+    if (remaining < 1500) break
+    try {
+      return await postCompletionOnce(apiKey, body, remaining)
+    } catch (error) {
+      if (!(error instanceof SarvamError)) throw error
+      lastError = error
+      const canRetry =
+        attempt === 1 &&
+        RETRYABLE_SARVAM_HTTP_CODES.has(error.code) &&
+        deadlineAt - Date.now() > 5000
+      if (!canRetry) throw error
+      console.warn(`[missionzero] Sarvam AI request failed (${error.code}); retrying once inside the step budget`)
+      await new Promise((resolve) => setTimeout(resolve, 450))
+    }
+  }
+
+  throw lastError ?? new SarvamError('timeout', 'Sarvam AI did not respond within the step budget.', 504)
+}
+
+async function postCompletionOnce(
   apiKey: string,
   body: Record<string, unknown>,
   timeoutMs: number,

@@ -236,7 +236,7 @@ async function postGenerateContent(
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const remaining = deadlineAt - Date.now()
     if (remaining < 1200) break
-    const attemptTimeout = attempt === 1 ? Math.max(MIN_RETRY_BUDGET_MS, Math.floor(remaining * 0.55)) : remaining
+    const attemptTimeout = attempt === 1 ? Math.max(MIN_RETRY_BUDGET_MS, Math.floor(remaining * 0.65)) : remaining
     try {
       return await requestGenerateContent(apiKey, model, body, Math.min(attemptTimeout, remaining))
     } catch (error) {

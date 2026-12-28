@@ -111,7 +111,7 @@ export function parsePlannedMission(raw: unknown, prompt: string): PlannedMissio
       const maxSections = Math.max(1, minSlides - 1)
       if (requiredSections.length > maxSections) requiredSections = requiredSections.slice(0, maxSections)
       if (requiredSections.length === 0) {
-        invalidResponse('The Orchestrator planned a presentation without content slide sections. Retrying the mission.')
+        requiredSections = ['Overview', 'Key Highlights', 'Summary'].slice(0, maxSections)
       }
     }
     deliverables.push({
