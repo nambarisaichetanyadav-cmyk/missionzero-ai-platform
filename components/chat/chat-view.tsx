@@ -311,7 +311,7 @@ export function ChatView() {
   const { data: statusData } = useSWR<IntegrationStatus>(
     isLoaded && userId ? '/api/system/status' : null,
     fetchIntegrationStatus,
-    { revalidateOnFocus: true },
+    { revalidateOnFocus: false, dedupingInterval: 60_000 },
   )
   const sarvamReady = statusData ? statusData.providers.sarvamConfigured : null
   const geminiReady = statusData ? statusData.providers.geminiConfigured : null
@@ -323,7 +323,8 @@ export function ChatView() {
     isLoading: threadsLoading,
     mutate: mutateThreads,
   } = useSWR<ThreadsResponse>(threadsKey, ([url]: readonly [string, string]) => apiGet<ThreadsResponse>(url), {
-    revalidateOnFocus: true,
+    revalidateOnFocus: false,
+    dedupingInterval: 15_000,
     shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
   })
 

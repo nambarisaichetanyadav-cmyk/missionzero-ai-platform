@@ -2,7 +2,7 @@
 
 import { useAuth } from '@clerk/nextjs'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import useSWR from 'swr'
+import useSWR, { SWRConfig } from 'swr'
 import { ApiError, apiGet } from '@/lib/api-client'
 import { agentMap } from '@/lib/demo-data'
 import { uid } from '@/lib/format'
@@ -723,8 +723,8 @@ export function MissionProvider({ children }: { children: React.ReactNode }) {
     isLoaded && userId ? ['/api/tasks', userId] : null,
     ([url]: [string, string]) => apiGet<TasksResponse>(url),
     {
-      revalidateOnFocus: true,
-      dedupingInterval: 1000,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       errorRetryInterval: 5000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
@@ -765,7 +765,11 @@ export function MissionProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer)
   }, [store])
 
-  return <MissionStoreContext.Provider value={store}>{children}</MissionStoreContext.Provider>
+  return (
+    <SWRConfig value={{ revalidateOnFocus: false, dedupingInterval: 15_000, keepPreviousData: true }}>
+      <MissionStoreContext.Provider value={store}>{children}</MissionStoreContext.Provider>
+    </SWRConfig>
+  )
 }
 
 /**

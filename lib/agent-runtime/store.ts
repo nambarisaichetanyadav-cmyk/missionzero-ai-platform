@@ -41,8 +41,8 @@ export function listRuns(userId: string, limit?: number): Promise<MissionRunSumm
   return postgresStore.listRuns(userId, limit)
 }
 
-export function listFiles(userId: string, limit?: number): Promise<MissionFileMeta[]> {
-  return postgresStore.listFiles(userId, limit)
+export function listFiles(userId: string, limit?: number, includePreview?: boolean): Promise<MissionFileMeta[]> {
+  return postgresStore.listFiles(userId, limit, includePreview)
 }
 
 export function getFileForDownload(id: string, userId: string): Promise<GeneratedFileDownload | null> {

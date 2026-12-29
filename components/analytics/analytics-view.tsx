@@ -55,15 +55,17 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
     isLoaded && userId ? ['/api/focus', userId] : null,
     ([url]: [string, string]) => apiGet<{ ok: true; summary: FocusSummary }>(url),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )
   const filesRequest = useSWR<{ ok: true; files: MissionFileMeta[] }>(
-    isLoaded && userId ? ['/api/files', userId] : null,
+    isLoaded && userId ? ['/api/files?meta=1', userId] : null,
     ([url]: [string, string]) => apiGet<{ ok: true; files: MissionFileMeta[] }>(url),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )
@@ -74,7 +76,8 @@ export function AnalyticsView({ initialStatus }: { initialStatus: IntegrationSta
     fetchIntegrationStatus,
     {
       fallbackData: initialStatus,
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 60_000,
       refreshInterval: (latest) => (latest?.mode === 'connected' ? 0 : 15_000),
       errorRetryInterval: 5_000,
     },

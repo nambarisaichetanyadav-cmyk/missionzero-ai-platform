@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { missionFiles, missionRuns, type MissionFileRow, type MissionRunRow } from '@/lib/db/schema'
 import { environmentModelLabel } from '@/lib/ai/provider'
@@ -13,10 +13,10 @@ import type {
 import type { GeneratedFileDownload, GeneratedFileInput } from './store-types'
 
 const DETAIL_PREVIEW_CHARS = 4000
-const LIST_PREVIEW_CHARS = 2500
+const LIST_PREVIEW_CHARS = 600
 
-// Everything except the stored bytes, so list and poll responses stay small.
-const fileMetaColumns = {
+// Metadata without previewText for instant dashboard, studio, and analytics loads.
+const fileSummaryColumns = {
   id: missionFiles.id,
   userId: missionFiles.userId,
   runId: missionFiles.runId,
@@ -26,7 +26,6 @@ const fileMetaColumns = {
   format: missionFiles.format,
   mimeType: missionFiles.mimeType,
   sizeBytes: missionFiles.sizeBytes,
-  previewText: missionFiles.previewText,
   summary: missionFiles.summary,
   tags: missionFiles.tags,
   missionTitle: missionFiles.missionTitle,
@@ -35,6 +34,12 @@ const fileMetaColumns = {
   verified: missionFiles.verified,
   inspection: missionFiles.inspection,
   createdAt: missionFiles.createdAt,
+}
+
+// Everything except the stored bytes, so list and poll responses stay small.
+const fileMetaColumns = {
+  ...fileSummaryColumns,
+  previewText: missionFiles.previewText,
 }
 
 type FileMetaRow = Omit<MissionFileRow, 'contentBase64'>
@@ -61,7 +66,7 @@ function rowToFileMeta(row: FileMetaRow, previewChars: number | null): MissionFi
     revision: row.revision,
     verified: row.verified,
     createdAt: toIso(row.createdAt) ?? new Date().toISOString(),
-    previewText: previewChars === null ? undefined : row.previewText.slice(0, previewChars),
+    previewText: previewChars === null ? undefined : (row.previewText ?? '').slice(0, previewChars),
     downloadUrl: `/api/files/${row.id}/download`,
   }
 }
@@ -260,7 +265,7 @@ export async function listRuns(userId: string, limit = 60): Promise<MissionRunSu
       durationMs: missionRuns.durationMs,
       model: missionRuns.model,
       errorMessage: missionRuns.errorMessage,
-      verification: missionRuns.verification,
+      verdict: sql<string | null>`${missionRuns.verification}->>'verdict'`,
     })
     .from(missionRuns)
     .where(eq(missionRuns.userId, userId))
@@ -284,10 +289,7 @@ export async function listRuns(userId: string, limit = 60): Promise<MissionRunSu
 
   return rows.map((row) => {
     const formats = formatsByRun.get(row.id) ?? []
-    const verdictRaw =
-      row.verification && typeof row.verification === 'object'
-        ? (row.verification as { verdict?: unknown }).verdict
-        : null
+    const verdictRaw = row.verdict
     return {
       id: row.id,
       title: row.title || 'Untitled run',
@@ -306,7 +308,18 @@ export async function listRuns(userId: string, limit = 60): Promise<MissionRunSu
   })
 }
 
-export async function listFiles(userId: string, limit = 200): Promise<MissionFileMeta[]> {
+export async function listFiles(userId: string, limit = 200, includePreview = true): Promise<MissionFileMeta[]> {
+  if (!includePreview) {
+    const rows = await db
+      .select(fileSummaryColumns)
+      .from(missionFiles)
+      .where(eq(missionFiles.userId, userId))
+      .orderBy(desc(missionFiles.createdAt))
+      .limit(limit)
+
+    return rows.map((row) => rowToFileMeta({ ...row, previewText: '' } as FileMetaRow, null))
+  }
+
   const rows = (await db
     .select(fileMetaColumns)
     .from(missionFiles)

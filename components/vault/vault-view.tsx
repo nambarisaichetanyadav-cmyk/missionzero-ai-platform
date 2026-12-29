@@ -79,8 +79,9 @@ export function VaultView() {
     isLoaded && userId ? ['/api/files', userId] : null,
     ([url]: [string, string]) => apiGet<{ ok: true; files: MissionFileMeta[] }>(url),
     {
-      refreshInterval: 20_000,
-      revalidateOnFocus: true,
+      refreshInterval: 45_000,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )

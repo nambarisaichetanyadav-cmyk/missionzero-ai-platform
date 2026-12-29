@@ -24,7 +24,8 @@ export function Topbar({
     // The server renders the real status into the first HTML response, so the pill
     // never shows a placeholder. SWR keeps that value if a later refresh fails.
     fallbackData: initialStatus,
-    revalidateOnFocus: true,
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
     refreshInterval: (latest) => (latest?.mode === 'connected' ? 0 : 15_000),
     errorRetryInterval: 5_000,
   })

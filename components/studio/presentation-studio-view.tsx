@@ -137,10 +137,11 @@ export function PresentationStudioView({ initialPrompt = '' }: { initialPrompt?:
       : PPTX_THEME_LIST.filter((item) => item.category === category)
 
   const filesRequest = useSWR<{ ok: true; files: MissionFileMeta[] }>(
-    isLoaded && userId ? ['/api/files', userId] : null,
+    isLoaded && userId ? ['/api/files?meta=1', userId] : null,
     ([url]: [string, string]) => apiGet<{ ok: true; files: MissionFileMeta[] }>(url),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )

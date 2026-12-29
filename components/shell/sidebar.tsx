@@ -31,7 +31,8 @@ export function SidebarPanel({ onNavigate }: { onNavigate?: () => void }) {
     isLoaded && userId ? ['/api/approvals', userId] : null,
     ([url]: [string, string]) => apiGet<{ ok: true; approvals: Approval[] }>(url),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 30_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )

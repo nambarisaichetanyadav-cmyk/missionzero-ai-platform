@@ -89,7 +89,8 @@ export function FocusSprintCard({
     focusKey,
     ([url]: readonly [string, string]) => apiGet<FocusApiResponse>(url),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
   )

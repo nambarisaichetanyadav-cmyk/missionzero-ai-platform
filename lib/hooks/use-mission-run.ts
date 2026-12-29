@@ -30,7 +30,7 @@ export function useMissionRun(runId: string | null) {
         return status && isTerminalStage(status) ? 0 : 1000
       },
       refreshWhenHidden: false,
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
       dedupingInterval: 400,
       errorRetryInterval: 2000,
       shouldRetryOnError: (err) =>
@@ -55,8 +55,8 @@ export function useRuns() {
     {
       refreshInterval: (latest) => (latest?.runs.some((run) => !isTerminalStage(run.status)) ? 2500 : 0),
       refreshWhenHidden: false,
-      revalidateOnFocus: true,
-      dedupingInterval: 500,
+      revalidateOnFocus: false,
+      dedupingInterval: 15_000,
       errorRetryInterval: 4000,
       shouldRetryOnError: (err) => !(err instanceof ApiError) || (err.status !== 401 && err.status !== 403),
     },
